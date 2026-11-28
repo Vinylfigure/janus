@@ -241,7 +241,7 @@ dashboard, weekly harvest) was removed on 2026-11-28 — its specs are under
   attention and fleet scripts, weekly learning, their workflows, issue
   forms and docs, and the `ship`, `plan-feature`, `worktree-parallel` and
   `work-loop` skills). Its `seatbelt` check then fails by design, since the
-  PR removes that gate: merge the opt-in PR yourself. daemon-pocket-game#27
+  PR removes that gate: merge the opt-in PR yourself. The first pilot child's opt-in PR
   is the worked example.
 - Improving Janus itself is just feature work (see the dogfooding rules in
   [SELF-IMPROVEMENT.md](SELF-IMPROVEMENT.md#improving-janus-itself-dogfooding)),
