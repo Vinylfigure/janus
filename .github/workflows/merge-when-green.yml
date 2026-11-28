@@ -8,6 +8,11 @@ name: merge-when-green
 # the gate script, and the gate script is itself a protected path, so a pull
 # request cannot loosen the check that judges it.
 #
+# A verify run started by dispatch counts too: a PR that a workflow opened
+# (sync-baseline) gets pull_request runs that wait for approval, so that job
+# dispatches verify on the PR branch instead. The gate still requires the
+# PR's head to be the verified commit.
+#
 # A merge made with GITHUB_TOKEN starts no push workflow, so after merging
 # this job dispatches verify on the base branch: two PRs that each passed
 # alone are then tested together, and a red result is visible on main.
@@ -29,7 +34,7 @@ concurrency:
 jobs:
   merge:
     if: >-
-      github.event.workflow_run.event == 'pull_request' &&
+      (github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'workflow_dispatch') &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest

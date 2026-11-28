@@ -7,6 +7,7 @@ several "arbitrary" numbers here are load-bearing.
 ## Component map
 
 ```
+baseline.txt                  the files every child carries verbatim and receives updates for
 CLAUDE.md                     always-on memory (≤20 concepts; sentinel-marked blocks)
 AGENTS.md                     generated mirror of CLAUDE.md for the agents.md convention (#22 / L-046); never hand-edit
 .claude/
@@ -23,10 +24,13 @@ scripts/
   check-ledger-aging.sh       nudges on Evidence-1 ledger candidates stale >= 30d (verify.sh full; its own fixtures run in CI via test-hooks.sh; always exits 0)
   generate-agents-md.sh       regenerates AGENTS.md from CLAUDE.md; --check is verify.sh full's drift gate — 0 ok / 1 missing source / 2 drift (#22)
   merge-gate.sh               merge or hold one PR from its gh JSON: holds drafts, forks, other base branches, hold labels, a moved head, malformed or truncated input, and changes to .github/, .claude/settings*.json, .claude/hooks/ or itself — 0 merge / 1 hold / 2 bad input
+  sync-baseline.sh            bring a child up to a baseline release using its .janus-baseline lock: untouched files update or are removed, edited files are kept — 0 clean / 1 edits kept / 3 up to date / 4 first adoption / 2 bad input
 .github/
   loops.yaml                  declarative loop manifest: the automations this repo EXPECTS (detect-only reconciliation)
   workflows/verify.yml        CI: runs verify.sh full on PRs, pushes to main, and on dispatch after each automatic merge — the same entry point a developer runs
   workflows/merge-when-green.yml after a passing verify run on a same-repo PR: merges it unless scripts/merge-gate.sh holds it, then dispatches verify on main
+  workflows/release-baseline.yml daily: tags baseline-vN when a baseline.txt file changed on a commit where verify passed
+  workflows/sync-baseline.yml daily, only in repos with .janus-baseline: syncs to the newest tag and opens a PR
   workflows/claude.yml        dispatch channel: @claude-mention-gated agent runs (inert until the CLAUDE_CODE_OAUTH_TOKEN secret exists)
   CODEOWNERS                  /.github/ and /scripts/ route to the operator
 ```

@@ -99,6 +99,9 @@ here flow to every future child. Two rules keep that safe:
    documents its stdin/exit-code contract; the fixtures are the executable
    form of those contracts.
 
-Existing children do not auto-update; they inherit at replication time only.
-To backport an improvement to a child, cherry-pick the commit or re-run the
-relevant part of `/replicate` by hand.
+Children that carry a `.janus-baseline` lock receive template updates as
+PRs: the files in `baseline.txt` sync from each `baseline-vN` release, and
+files a child edited are kept rather than overwritten (docs/USAGE.md,
+"Replication and lineage"). Learnings do not sync — the ledger is each
+repo's own; a lesson reaches every child by becoming a change to a baseline
+file.

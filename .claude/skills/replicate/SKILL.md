@@ -32,8 +32,9 @@ repository has learned that is true anywhere — heredity, not just copying.
    - Reset the child's `.github/` machinery so it is born with declared loops, never inherited arming: in `loops.yaml`, set every entry `enabled: false` and clear `armed_by` (the declaration crosses; the arming is re-earned at the child's `/bootstrap`, L-048); keep the workflows as-is; rewrite `CODEOWNERS` to the child's owner.
    - Delete the child's `docs/archive/` — dated reports and retired specs describe the template's history, not the child.
 4. Rewrite identity in the child: CLAUDE.md title + facts block (project name, purpose, `Stack: NOT BOOTSTRAPPED — run /bootstrap`), README title and first paragraph.
-5. Commit in the child: `chore: replicate from janus template (N learnings inherited)`.
-6. Hand off: tell the user to open a session in the child and run `/bootstrap`, and list what was inherited.
+5. Opt the child into baseline sync: write `.janus-baseline` containing `upstream <owner>/<template-repo>`, and tell the user to turn on **Allow GitHub Actions to create and approve pull requests** in the child's Actions settings. Its first sync arrives as an adoption PR held for review.
+6. Commit in the child: `chore: replicate from janus template (N learnings inherited)`.
+7. Hand off: tell the user to open a session in the child and run `/bootstrap`, and list what was inherited.
 
 ## Retrofit (a copy that skipped replication)
 
@@ -42,7 +43,7 @@ a ledger carrying the parent's `promoted:*` and retired statuses, a non-empty
 `sources-seen.md`, and an origin that is not the template. GitHub's "Use this
 template" button produces exactly this — it copies files and runs none of the
 transforms above, leaving the memory loop wired but dead (L-039). On
-`retrofit`, apply steps 3–5 in place instead of creating anything: re-mark
+`retrofit`, apply steps 3–6 in place instead of creating anything: re-mark
 parent-authored promoted entries `Status: inherited` (retired entries stay retired; parent-authored candidates are marked `retired` with the reason "not inherited"),
 run the rules-block review gate from step 3, truncate `sources-seen.md`,
 delete any `recalibrated-at` the copy carried, rewrite identity, and commit

@@ -121,7 +121,7 @@ else
   done
   # recalibrated-at is deliberately absent from this list: it is written only
   # by a completed /recalibrate run (L-020), so its absence is a valid state.
-  for p in .github/workflows/verify.yml .github/workflows/merge-when-green.yml .github/loops.yaml .github/CODEOWNERS \
+  for p in .github/workflows/verify.yml .github/workflows/merge-when-green.yml .github/workflows/release-baseline.yml .github/workflows/sync-baseline.yml baseline.txt .github/loops.yaml .github/CODEOWNERS \
            .claude/settings.json .claude/memory/LEARNINGS.md .claude/memory/sources-seen.md; do
     if [ -e "$ROOT/$p" ]; then pass "component-map path $p exists"; else fail "component-map path $p missing from tree"; fi
   done
@@ -277,6 +277,12 @@ grep -q "conclusion == 'success'" "$wf" && pass "merge-when-green.yml acts only 
 grep -q 'head_repository.full_name == github.repository' "$wf" && pass "merge-when-green.yml ignores runs from forks" || fail "merge-when-green.yml must ignore fork runs"
 grep -q -- '--match-head-commit "\$HEAD_SHA"' "$wf" && pass "merge-when-green.yml merges only the verified commit" || fail "merge-when-green.yml must pass --match-head-commit"
 grep -q 'gh workflow run verify.yml' "$wf" && grep -q 'workflow_dispatch:' "$ROOT/.github/workflows/verify.yml" && pass "a merge re-runs verify on the base branch" || fail "merge-when-green must dispatch verify on the base branch after merging"
+grep -q "workflow_run.event == 'workflow_dispatch'" "$wf" && pass "merge-when-green.yml accepts dispatched verify runs" || fail "merge-when-green.yml must accept verify runs started by dispatch (sync-baseline opens PRs whose pull_request runs wait for approval)"
+sw="$ROOT/.github/workflows/sync-baseline.yml"
+grep -q "hashFiles('.janus-baseline')" "$sw" && pass "sync-baseline.yml runs only in opted-in repos" || fail "sync-baseline.yml must skip repos without .janus-baseline"
+grep -q 'gh workflow run verify.yml --repo "\$REPO" --ref "\$branch"' "$sw" && pass "sync-baseline.yml dispatches verify on its branch" || fail "sync-baseline.yml must dispatch verify on the sync branch"
+grep -q "grep -qE '\^\[A-Za-z0-9._-\]+/\[A-Za-z0-9._-\]+\$'" "$sw" && grep -q "grep -E '\^baseline-v\[0-9\]+\$'" "$sw" && pass "sync-baseline.yml validates the upstream name and tag" || fail "sync-baseline.yml must validate the upstream and tag names"
+[ ! -e "$ROOT/.janus-baseline" ] && pass "the template itself has no .janus-baseline (it does not sync from itself)" || fail "the template must not carry a .janus-baseline lock"
 grep -q '^name: verify$' "$ROOT/.github/workflows/verify.yml" && pass "verify workflow keeps the name merge-when-green waits on" || fail "verify.yml must stay named 'verify'"
 
 echo "== sync-baseline.sh (template updates into a child) =="
