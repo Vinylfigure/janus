@@ -1,0 +1,55 @@
+name: release-baseline
+
+# Tags a new baseline release (baseline-vN) when a file listed in
+# baseline.txt changed on the default branch since the last release, and
+# verify passed on that exact commit. Child repos sync from the newest tag.
+#
+# Scheduled, not on push: merges made by merge-when-green use the workflow
+# token, and those start no push runs.
+
+on:
+  schedule:
+    - cron: "23 7 * * *"   # daily; never :00
+  workflow_dispatch:
+
+permissions:
+  contents: write   # push the tag
+  actions: read     # read verify's latest result on the default branch
+
+concurrency:
+  group: release-baseline
+
+jobs:
+  tag:
+    if: hashFiles('baseline.txt') != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag a release if the baseline changed on a green commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          head=$(git rev-parse HEAD)
+          last=$(git tag --list 'baseline-v*' | sort -V | tail -1)
+          paths=$(grep -vE '^[[:space:]]*(#|$)' baseline.txt)
+          if [ -n "$last" ] && git diff --quiet "$last" HEAD -- baseline.txt $paths; then
+            echo "baseline unchanged since $last"
+            exit 0
+          fi
+          green=$(gh run list --repo "$REPO" --workflow verify.yml --branch "$BRANCH" --limit 20 \
+            --json headSha,conclusion,status | jq -r --arg h "$head" \
+            'map(select(.headSha == $h and .status == "completed")) | .[0].conclusion // "none"')
+          if [ "$green" != "success" ]; then
+            echo "verify on $head is '$green', not success: no release"
+            exit 0
+          fi
+          n=$(( ${last#baseline-v} + 0 ))
+          next="baseline-v$(( n + 1 ))"
+          git tag "$next" "$head"
+          git push origin "$next"
+          echo "released $next at $head" | tee -a "$GITHUB_STEP_SUMMARY"

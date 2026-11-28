@@ -1,0 +1,33 @@
+# The Janus baseline: files every child repo carries verbatim and receives
+# updates for through scripts/sync-baseline.sh. One repo-relative path per
+# line. Only paths under .claude/, scripts/ and docs/ are accepted.
+#
+# Deliberately absent, because each child specializes them: CLAUDE.md,
+# AGENTS.md, README.md, scripts/verify.sh (rewritten by /bootstrap),
+# .claude/settings.json, the ledger, docs/DECISIONS.md, .github/ (a
+# workflow's own token cannot write workflow files; see docs/USAGE.md).
+.claude/agents/memory-curator.md
+.claude/agents/verifier.md
+.claude/hooks/post-edit-verify.sh
+.claude/hooks/prompt-signal.sh
+.claude/hooks/session-start.sh
+.claude/hooks/stop-reflect-nudge.sh
+.claude/rules/hooks.md
+.claude/skills/add-skill/SKILL.md
+.claude/skills/bootstrap/SKILL.md
+.claude/skills/decision-lock/SKILL.md
+.claude/skills/evolve/SKILL.md
+.claude/skills/recalibrate/SKILL.md
+.claude/skills/reflect/SKILL.md
+.claude/skills/replicate/SKILL.md
+.claude/skills/verify-loop/SKILL.md
+docs/ARCHITECTURE.md
+docs/MODEL-TIERS.md
+docs/SELF-IMPROVEMENT.md
+docs/USAGE.md
+scripts/check-ledger-aging.sh
+scripts/check-loops.sh
+scripts/generate-agents-md.sh
+scripts/merge-gate.sh
+scripts/sync-baseline.sh
+scripts/test-hooks.sh

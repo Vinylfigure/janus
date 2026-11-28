@@ -279,6 +279,66 @@ grep -q -- '--match-head-commit "\$HEAD_SHA"' "$wf" && pass "merge-when-green.ym
 grep -q 'gh workflow run verify.yml' "$wf" && grep -q 'workflow_dispatch:' "$ROOT/.github/workflows/verify.yml" && pass "a merge re-runs verify on the base branch" || fail "merge-when-green must dispatch verify on the base branch after merging"
 grep -q '^name: verify$' "$ROOT/.github/workflows/verify.yml" && pass "verify workflow keeps the name merge-when-green waits on" || fail "verify.yml must stay named 'verify'"
 
+echo "== sync-baseline.sh (template updates into a child) =="
+SB="$SANDBOX/sync"
+mk_up() {  # mk_up <dir> <file-content-suffix>: an upstream checkout with two baseline files
+  rm -rf "$1"; mkdir -p "$1/scripts" "$1/docs"
+  printf 'scripts/a.sh\ndocs/b.md\n' > "$1/baseline.txt"
+  printf '#!/usr/bin/env bash\necho a%s\n' "$2" > "$1/scripts/a.sh"; chmod +x "$1/scripts/a.sh"
+  printf 'b%s\n' "$2" > "$1/docs/b.md"
+}
+mk_child() {
+  rm -rf "$SB/child"; mkdir -p "$SB/child/scripts"
+  cp "$ROOT/scripts/sync-baseline.sh" "$SB/child/scripts/"
+  printf 'upstream example/janus\n' > "$SB/child/.janus-baseline"
+}
+runsync() { (cd "$SB/child" && ./scripts/sync-baseline.sh "$1" "$2" 2>&1); }
+mkdir -p "$SB"
+mk_up "$SB/v1" 1; mk_up "$SB/v2" 2
+# First adoption: everything written, exit 4, lock filled.
+mk_child; printf 'local\n' > "$SB/child/docs-b-placeholder"
+out=$(runsync "$SB/v1" baseline-v1); rc=$?
+[ "$rc" -eq 4 ] && grep -q '^version baseline-v1$' "$SB/child/.janus-baseline" && [ "$(grep -c '^sha256 ' "$SB/child/.janus-baseline")" = 2 ] \
+  && pass "sync: first adoption writes every file, fills the lock, exit 4" || fail "sync: first adoption (rc $rc, out: $out)"
+[ -x "$SB/child/scripts/a.sh" ] && pass "sync: executable bit carried" || fail "sync: executable bit carried"
+out=$(runsync "$SB/v1" baseline-v1); rc=$?
+[ "$rc" -eq 3 ] && [ -z "$out" ] && pass "sync: same version -> exit 3, nothing done" || fail "sync: same version (rc $rc, out: $out)"
+# Untouched files update cleanly.
+out=$(runsync "$SB/v2" baseline-v2); rc=$?
+[ "$rc" -eq 0 ] && grep -q b2 "$SB/child/docs/b.md" && echo "$out" | grep -q '^update docs/b.md$' \
+  && pass "sync: untouched files update, exit 0" || fail "sync: untouched update (rc $rc, out: $out)"
+# A locally edited file is kept and reported; the rest still updates.
+mk_child; runsync "$SB/v1" baseline-v1 >/dev/null
+printf 'edited here\n' > "$SB/child/docs/b.md"
+out=$(runsync "$SB/v2" baseline-v2); rc=$?
+[ "$rc" -eq 1 ] && grep -q 'edited here' "$SB/child/docs/b.md" && grep -q a2 "$SB/child/scripts/a.sh" && echo "$out" | grep -q '^kept-local docs/b.md$' \
+  && pass "sync: local edit kept, others updated, exit 1" || fail "sync: local edit kept (rc $rc, out: $out)"
+mk_up "$SB/v3" 3
+out=$(runsync "$SB/v3" baseline-v3); rc=$?
+[ "$rc" -eq 1 ] && grep -q 'edited here' "$SB/child/docs/b.md" && pass "sync: a kept-local file stays kept on the next release" || fail "sync: kept-local persists (rc $rc, out: $out)"
+# A file the baseline drops is removed when untouched.
+mk_child; runsync "$SB/v1" baseline-v1 >/dev/null
+mk_up "$SB/v4" 4; printf 'scripts/a.sh\n' > "$SB/v4/baseline.txt"
+out=$(runsync "$SB/v4" baseline-v4); rc=$?
+[ "$rc" -eq 0 ] && [ ! -e "$SB/child/docs/b.md" ] && ! grep -q 'docs/b.md' "$SB/child/.janus-baseline" \
+  && pass "sync: dropped untouched file removed and unlocked" || fail "sync: dropped file removed (rc $rc, out: $out)"
+# Unsafe manifests and missing opt-in refuse.
+for badp in '../evil' '/etc/passwd' 'CLAUDE.md' '.github/workflows/x.yml'; do
+  mk_up "$SB/bad" 9; printf '%s\n' "$badp" > "$SB/bad/baseline.txt"
+  mk_child; out=$(runsync "$SB/bad" baseline-v9); rc=$?
+  [ "$rc" -eq 2 ] && pass "sync: refuses manifest path $badp" || fail "sync: refuses $badp (rc $rc, out: $out)"
+done
+mk_child; rm -f "$SB/child/.janus-baseline"
+out=$(runsync "$SB/v1" baseline-v1); rc=$?
+[ "$rc" -eq 2 ] && echo "$out" | grep -q 'not opted in' && pass "sync: no lock -> exit 2 (not opted in)" || fail "sync: no lock (rc $rc, out: $out)"
+# The real manifest names only files that exist and paths the script accepts.
+bl_bad=""
+while IFS= read -r p; do
+  case "$p" in .claude/*|scripts/*|docs/*) [ -f "$ROOT/$p" ] || bl_bad="$bl_bad $p" ;; *) bl_bad="$bl_bad $p" ;; esac
+done < <(grep -vE '^[[:space:]]*(#|$)' "$ROOT/baseline.txt")
+[ -z "$bl_bad" ] && pass "baseline.txt lists only existing, syncable files" || fail "baseline.txt bad entries:$bl_bad"
+rm -rf "$SB"
+
 echo "== check-loops.sh (loop manifest) =="
 "$ROOT/scripts/check-loops.sh" >/dev/null 2>&1 && pass "repo manifest validates (exit 0)" || fail "repo manifest validates (exit 0)"
 printf 'loops:\n  - name: broken\n    driver: routine\n' > "$SANDBOX/loops-broken.yaml"
