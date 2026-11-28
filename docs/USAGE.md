@@ -75,6 +75,10 @@ shape of the work, and escalation is always proposed, never silent:
   (iterates to green against a runnable check, max 5 rounds) or the
   `verifier` agent (adversarial: runs the suite *plus* probes the change
   directly, and only passes on pasted evidence).
+- **Deferred work is filed, not remembered.** `task:` and `question:` are
+  plain GitHub issue labels: a `task:` issue carries leftover work with its
+  done-means, a `question:` issue a decision waiting on you. The
+  session-start status counts both; nothing consumes them automatically.
 - **Ship when ready**: in a local terminal, Claude Code's built-in `/ship`
   pushes, opens the PR, and works review feedback and failing checks. It is
   not available in cloud sessions; there, ask Claude to commit, push and open
@@ -211,8 +215,8 @@ dashboard, weekly harvest) was removed on 2026-11-28 — its specs are under
 - **Hook didn't fire?** Hooks need the workspace trusted (accept the trust
   dialog) and `jq` installed — without `jq` they degrade to silent no-ops.
   `claude --debug` shows hook execution.
-- **Skill didn't auto-fire?** State the situation in plain words ("this is
-  ready to go out", "these three fixes are independent") and Claude should
+- **Skill didn't auto-fire?** State the situation in plain words ("I think
+  this is done", "we keep explaining this procedure") and Claude should
   propose the skill; if not, the slash command always works — and the
   description probably needs sharper trigger wording, which is itself a
   `/reflect` lesson.

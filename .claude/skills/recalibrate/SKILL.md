@@ -8,8 +8,9 @@ effort: high
 The ecosystem-learning loop. `/reflect` learns from what happened in sessions;
 this skill learns from what changed in the world. The scaffold's encoded
 practices are claims about tools and methods that keep evolving — claims rot.
-Founding example: this repo's worktree skill shipped with a manual script two
-weeks after `claude --worktree` made it the fallback rather than the path.
+Founding example: this repo's since-retired worktree skill shipped with a
+manual script two weeks after `claude --worktree` made it the fallback rather
+than the path.
 
 ## Hold in mind
 
@@ -35,15 +36,13 @@ weeks after `claude --worktree` made it the fallback rather than the path.
    If a source is unreachable, record nothing for the claims it covers — a failed fetch is "no data", never a confirmation.
 4. Diff and classify each claim: **confirmed** (still current), **drifted** (a primary source contradicts or supersedes it — cite where), or **newly-available** (a capability the scaffold predates and could use). For a native limit, check whether the number is a target or a failure threshold before treating it as a budget.
 5. For each drift or new capability, append a candidate entry to `.claude/memory/LEARNINGS.md` per its format spec: `Evidence: 1`, verbatim quote and source URL in the Trigger. If an equivalent entry exists, bump its Evidence instead.
-   memory-health column stays what it is: a downstream view, not this step.
-
-7. Append every source you actually read to `.claude/memory/sources-seen.md`, one row each, with its conclusion.
-8. Record the run: `date +%s > .claude/memory/recalibrated-at` (epoch in content — mtimes don't survive clones). Stamp **only** if step 1's enumeration was completed — a stamp from a partial run is a false green that suppresses the very nudge meant to catch it. Commit it alongside any drift entries.
-9. Summarize: N claims checked, N confirmed, N drifted, N new — and if any entry is now at Evidence >= 2, recommend `/evolve`.
+6. Append every source you actually read to `.claude/memory/sources-seen.md`, one row each, with its conclusion.
+7. Record the run: `date +%s > .claude/memory/recalibrated-at` (epoch in content — mtimes don't survive clones). Stamp **only** if step 1's enumeration was completed — a stamp from a partial run is a false green that suppresses the very nudge meant to catch it. Commit it alongside any drift entries.
+8. Summarize: N claims checked, N confirmed, N drifted, N new — and if any entry is now at Evidence >= 2, recommend `/evolve`.
 
 ## Before finishing
 
-State the counts from step 9 and read back each entry you wrote. Say whether
+State the counts from step 8 and read back each entry you wrote. Say whether
 step 1's enumeration was complete, and therefore whether you stamped. Assert
 explicitly that you edited no convention file — no skill, not CLAUDE.md, not
 ARCHITECTURE.md — only the ledger and the run stamp. If you caught yourself

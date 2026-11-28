@@ -32,6 +32,6 @@ loops:
     skill: recalibrate
     enabled: false
     armed_by: ""
-    allowed_tools: ["Read", "Glob", "Grep", "Edit", "Write", "Bash(./scripts/verify.sh:*)", "Bash(scripts/verify.sh:*)", "Bash(bash scripts/verify.sh:*)", "Bash(git status:*)", "Bash(git diff:*)", "Bash(git add:*)", "Bash(git checkout:*)", "Bash(git branch:*)", "Bash(git commit:*)", "Bash(git push:*)", "Bash(git log:*)", "Bash(gh pr:*)", "Bash(gh issue:*)", "Skill(recalibrate)", "Skill(evolve)"]
+    allowed_tools: ["Read", "Glob", "Grep", "Edit", "Write", "Bash(./scripts/verify.sh:*)", "Bash(scripts/verify.sh:*)", "Bash(bash scripts/verify.sh:*)", "Bash(./scripts/test-hooks.sh:*)", "Bash(scripts/test-hooks.sh:*)", "Bash(bash scripts/test-hooks.sh:*)", "Bash(./scripts/check-loops.sh:*)", "Bash(scripts/check-loops.sh:*)", "Bash(./scripts/generate-agents-md.sh:*)", "Bash(scripts/generate-agents-md.sh:*)", "Bash(./scripts/check-ledger-aging.sh:*)", "Bash(scripts/check-ledger-aging.sh:*)", "Bash(bash -n:*)", "Bash(git status:*)", "Bash(git diff:*)", "Bash(git add:*)", "Bash(git checkout:*)", "Bash(git branch:*)", "Bash(git commit:*)", "Bash(git push:*)", "Bash(git log:*)", "Bash(gh pr:*)", "Bash(gh issue:*)", "Bash(gh issue close:*)"]
     owner: Vinylfigure
     notes: "weekly heartbeat — /recalibrate, then /evolve when the ledger is ripe, both delivering by PR. Unarmed: /recalibrate has never completed a full run here. The work-loop, fleet-status, weekly-learning and auto-merge loops were removed with the fleet layer on 2026-11-28."

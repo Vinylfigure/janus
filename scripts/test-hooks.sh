@@ -133,6 +133,26 @@ else
   if grep -qE "agents/ +$n subagents" "$ROOT/docs/ARCHITECTURE.md"; then pass "component-map agent count is $n"; else fail "component map agent count != $n (expected line matching 'agents/ +$n subagents')"; fi
 fi
 
+echo "== kept files name only paths that exist =="
+# A removal that leaves a skill, agent, workflow or doc pointing at a deleted
+# script, workflow or skill stays green everywhere else (L-007, observed
+# 2026-11-28). History files are exempt: the ledger, the decisions log and
+# docs/archive/ describe the past on purpose.
+dangling_refs() {
+  local base=$1; shift
+  grep -ohE '(scripts/[A-Za-z0-9_.-]+\.(sh|mjs|py|json)|\.github/workflows/[A-Za-z0-9_.-]+\.yml|\.claude/(hooks/[A-Za-z0-9_.-]+\.sh|skills/[a-z0-9-]+/SKILL\.md|agents/[a-z0-9-]+\.md))' "$@" 2>/dev/null \
+    | sort -u | while IFS= read -r ref; do [ -e "$base/$ref" ] || echo "$ref"; done
+}
+d=$(dangling_refs "$ROOT" "$ROOT/CLAUDE.md" "$ROOT/README.md" "$ROOT"/.claude/skills/*/SKILL.md "$ROOT"/.claude/agents/*.md \
+      "$ROOT"/.claude/rules/*.md "$ROOT"/.github/workflows/*.yml "$ROOT/.github/loops.yaml" "$ROOT/.github/CODEOWNERS" \
+      $(ls "$ROOT"/docs/*.md 2>/dev/null | grep -v '/DECISIONS\.md$'))
+[ -z "$d" ] && pass "no kept file names a missing script, workflow, hook, skill or agent path" || fail "kept files name paths that do not exist: $(echo $d)"
+# Red-first proof the check can fail: a planted reference to a missing script.
+PLANT=$(mktemp)
+printf 'run scripts/no-such-script.sh and .github/workflows/no-such.yml\n' > "$PLANT"
+d=$(dangling_refs "$ROOT" "$PLANT"); rm -f "$PLANT"
+[ "$(echo "$d" | wc -l | tr -d ' ')" = "2" ] && pass "dangling-path check detects planted references" || fail "dangling-path check detects planted references (got: $d)"
+
 echo "== sandbox setup =="
 SANDBOX=$(mktemp -d)
 trap 'rm -rf "$SANDBOX"' EXIT

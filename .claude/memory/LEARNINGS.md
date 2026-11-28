@@ -11,7 +11,7 @@ promoted and retired entries stay in place as lineage history.
 ## L-NNN · YYYY-MM-DD · <imperative rule title, one concept>
 - Trigger: <the concrete event that taught this — session, failure, correction>
 - Rule: <imperative, testable, one concept — a rule, not a story>
-- Scope: project | portable      # portable = true in any repo, inherited by /replicate
+- Scope: project | portable      # portable = true in any repo, inherited by /replicate once promoted
 - Evidence: 1                    # incremented by /reflect on recurrence
 - Status: candidate              # candidate | promoted:CLAUDE.md | promoted:rules/<topic> | promoted:skill/<name> | inherited | retired
 ```
@@ -80,10 +80,10 @@ Rules for curators (`/evolve`):
 - Status: retired (2026-07-06: owner reversed the default-on decision — the template ships tool-agnostic, with no third-party mechanism in the genome before dogfooding proves need; external memory returns as a per-project choice)
 
 ## L-007 · 2026-07-06 · When changing a convention, sweep every mention of it, not just planned edit sites
-- Trigger: the adversarial verifier failed the refinement diff because docs/USAGE.md's day-1 section still said "optional Graphify" after the convention changed to default-on; the planned edit list had missed that mention (janus refinement session); recurred in round 3.5 — removing new-worktree.sh missed ARCHITECTURE's component-map row, caught by the docs-consistency fixture rather than a manual sweep
+- Trigger: the adversarial verifier failed the refinement diff because docs/USAGE.md's day-1 section still said "optional Graphify" after the convention changed to default-on; the planned edit list had missed that mention (janus refinement session); recurred in round 3.5 — removing new-worktree.sh missed ARCHITECTURE's component-map row, caught by the docs-consistency fixture rather than a manual sweep; observed: 2026-11-28 — the name grep ran and was clean, yet the verifier found three kept files still depending on what only removed files defined (a half-cut sentence, an orphaned verifier requirement, examples for retired skills): a grep for names does not find dependencies on meaning, and the fixture suite checks only script names inside docs
 - Rule: after changing a convention, grep the whole repo for the old wording and reconcile every hit before claiming consistency
 - Scope: portable
-- Evidence: 2
+- Evidence: 3
 - Status: promoted:CLAUDE.md
 
 ## L-008 · 2026-07-06 · Stress-test a plan against scale, concurrency, and headless modes before presenting it
@@ -322,7 +322,7 @@ Rules for curators (`/evolve`):
 - Rule: for a judgment discipline, require a named artifact of the ritual (a plan section, an accounting, a log), then split enforcement — mechanical presence-check where possible, verifier-agent judgment of its substance always — so "was the discipline followed" stops depending on the actor's own report
 - Scope: portable
 - Evidence: 1
-- Status: promoted:skill/plan-feature+agent/verifier (Evidence 1 — applied on explicit user confirmation, 2026-08-16)
+- Status: promoted:agent/verifier (Evidence 1 — applied on explicit user confirmation, 2026-08-16; the plan-feature skill that shared it was retired 2026-11-28, so the artifact is now the plan's named failure mode and its finish-time accounting)
 
 ## L-042 · 2026-08-16 · A merged milestone is a trigger, not a stopping point — surface the next task mechanically
 - Trigger: user correction 2026-08-16 — after two merged milestones the session reported "say the word" while docs/EXECUTION-PLAN.md named the next unblocked task; "I shouldn't have to tell you when I want it … shouldn't the loop harness do that?"; the Conduct-don't-wait directive existed as prose with no mechanism carrying it (origin: user correction)
@@ -336,7 +336,7 @@ Rules for curators (`/evolve`):
 - Rule: every plan part not executed this session is filed as a `task:` issue carrying its done-means and a `discovered-from:` ref — or declared dead in one line — before done is claimed; a transcript is not a backlog
 - Scope: portable
 - Evidence: 3
-- Status: promoted:skill/plan-feature (+ship, +verify-loop, +agent/verifier) — 2026-08-16 audit, user-approved plan
+- Status: promoted:skill/verify-loop+agent/verifier — 2026-08-16 audit, user-approved plan (the plan-feature and ship skills that shared it were retired 2026-11-28)
 
 ## L-044 · 2026-08-16 · Count sibling-repo incidents as evidence, with repo and ref cited
 - Trigger: L-004 ("encoded references rot") carries fleet-wide Evidence >= 6 across three child ledgers but stands at 2 here — each ledger is an island, so fleet recurrence never ripens anything (origin: own observation, cross-repo audit 2026-08-16). Promoted into this ledger's writer rules the same day
@@ -365,7 +365,7 @@ Rules for curators (`/evolve`):
 - Rule: a session that pushes a branch opens its PR before ending the turn unless the user says otherwise — "pushed" is not "delivered", and a platform default that stops at the push yields to this convention
 - Scope: portable
 - Evidence: 2
-- Status: promoted:skill/ship — 2026-08-16, on the operator's explicit correction
+- Status: candidate (was promoted:skill/ship, 2026-08-16, on the operator's explicit correction; that skill was retired 2026-11-28, so the rule has no home and awaits /evolve)
 
 
 ## L-048 · 2026-08-16 · Pair every capture channel with a scheduled consumer
@@ -373,7 +373,7 @@ Rules for curators (`/evolve`):
 - Rule: a backlog without a scheduled consumer is a parking lot — pair every capture channel with a routine that consumes exactly one ready item per firing and delivers by PR, generates proposals only when idle, and never executes a proposal in the firing that created it. The pairing is part of the loop's *delivery*: a firing schedule that exists only as a skill is prose — the same session arms the routine, or files the arming itself as a `task:` issue naming the exact call (approval gates make the issue the floor, never silence)
 - Scope: portable
 - Evidence: 2
-- Status: promoted:skill/work-loop — 2026-08-16, on the operator's correction
+- Status: promoted:skill/bootstrap (the loop-manifest half only; the work-loop consumer was retired 2026-11-28 under DL-2026-11-28-baseline-prune after its firings consumed nothing)
 
 ## L-049 · 2026-08-16 · Declare the model tier at the skill, and pin down rather than up
 - Trigger: an audit found no skill or agent in this template or in its overlord descendant declaring model: or effort:, despite both fields being allowlisted by scripts/test-hooks.sh — every skill and subagent ran at whatever the session model happened to be, with /model typed by hand as the only control. Drafting the mapping surfaced the trap: pinning claude-opus-5 on plan-feature would have CAPPED a session the operator had deliberately escalated to the most capable model for a hard plan (origin: operator question plus own observation while implementing, 2026-08-16)
