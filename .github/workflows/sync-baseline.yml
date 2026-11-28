@@ -7,8 +7,8 @@ name: sync-baseline
 # verify on it; merge-when-green then merges it like any other PR.
 #
 # The PR is labelled `hold` (and waits for the operator) on first adoption or
-# when a locally edited file was kept. Sync PRs that change .claude/hooks/
-# also hold, because the merge gate protects that path.
+# when a locally edited file was kept. Sync PRs that change .claude/hooks/ or
+# scripts/merge-gate.sh also hold, because the merge gate protects them.
 #
 # Repository setting required: Settings > Actions > General > Workflow
 # permissions > "Allow GitHub Actions to create and approve pull requests".
@@ -32,30 +32,38 @@ concurrency:
 
 jobs:
   sync:
-    if: hashFiles('.janus-baseline') != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Sync to the newest baseline release
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          BASE: ${{ github.event.repository.default_branch }}
         run: |
+          if [ ! -f .janus-baseline ]; then echo "no .janus-baseline: this repo has not opted in"; exit 0; fi
+          BASE=$(gh repo view "$REPO" --json defaultBranchRef --jq .defaultBranchRef.name)
+          [ -n "$BASE" ] || { echo "cannot read the default branch"; exit 1; }
+          git checkout -q "origin/$BASE"
           upstream=$(awk '$1=="upstream"{print $2}' .janus-baseline)
           current=$(awk '$1=="version"{print $2}' .janus-baseline)
           if ! printf '%s' "$upstream" | grep -qE '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$'; then
             echo "lock names an invalid upstream: '$upstream'"; exit 1
           fi
-          tag=$(git ls-remote --tags --refs "https://github.com/$upstream.git" 'baseline-v*' \
-            | awk '{sub("refs/tags/","",$2); print $2}' | grep -E '^baseline-v[0-9]+$' | sort -V | tail -1)
+          refs=$(git ls-remote --tags --refs "https://github.com/$upstream.git" 'baseline-v*') \
+            || { echo "cannot list tags in $upstream"; exit 1; }
+          tag=$(printf '%s\n' "$refs" | awk '{sub("refs/tags/","",$2); print $2}' \
+            | grep -E '^baseline-v[0-9]+$' | sort -V | tail -1 || true)
           if [ -z "$tag" ]; then echo "no baseline release in $upstream yet"; exit 0; fi
           if [ "$tag" = "$current" ]; then echo "already at $tag"; exit 0; fi
           branch="baseline/$tag"
-          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
-            echo "$branch already exists: a sync PR is open or was declined"; exit 0
+          existing=$(gh pr list --repo "$REPO" --head "$branch" --state all --json number --jq 'length')
+          if [ "$existing" != "0" ]; then
+            echo "a PR for $branch already exists (open, merged or closed): nothing to do"; exit 0
           fi
+          # A branch with no PR is a run that failed at PR creation: rebuild it.
           git clone --quiet --depth 1 --branch "$tag" "https://github.com/$upstream.git" "$RUNNER_TEMP/upstream"
           set +e
           report=$(./scripts/sync-baseline.sh "$RUNNER_TEMP/upstream" "$tag")
@@ -73,7 +81,7 @@ jobs:
           git checkout -b "$branch"
           git add -A
           git commit -q -m "chore: sync Janus baseline to $tag" -m "$report"
-          git push -q origin "$branch"
+          git push -q --force origin "$branch"
           body=$(printf '%s\n\nFrom `%s` at `%s` (was `%s`).\n\n```\n%s\n```\n' "$note" "$upstream" "$tag" "${current:-none}" "$report")
           labels=()
           if [ "$hold" -eq 1 ]; then

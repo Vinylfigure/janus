@@ -111,6 +111,9 @@ new entry that cites the superseded ID — never by editing history.
   `verify.sh`, settings and the ledger are outside it because each child
   specializes them.
 - Accepted: a child must turn on "Allow GitHub Actions to create and
-  approve pull requests" once; first adoption is a held PR; dispatched
-  verify runs test the branch head rather than its merge with the base.
+  approve pull requests" once; first adoption overwrites local copies and
+  is a held PR; dispatched verify runs test the branch head rather than
+  its merge with the base, and anyone with write access can dispatch one
+  to stand in for a red merge-ref run; `.janus-baseline` is not a
+  protected path, so a PR that repoints `upstream` merges like any other.
 - Supersedes: "Existing children do not auto-update" (docs/SELF-IMPROVEMENT.md).

@@ -121,10 +121,16 @@ else
   done
   # recalibrated-at is deliberately absent from this list: it is written only
   # by a completed /recalibrate run (L-020), so its absence is a valid state.
-  for p in .github/workflows/verify.yml .github/workflows/merge-when-green.yml .github/workflows/release-baseline.yml .github/workflows/sync-baseline.yml baseline.txt .github/loops.yaml .github/CODEOWNERS \
+  for p in .github/workflows/verify.yml .github/workflows/merge-when-green.yml .github/workflows/sync-baseline.yml .github/loops.yaml .github/CODEOWNERS \
            .claude/settings.json .claude/memory/LEARNINGS.md .claude/memory/sources-seen.md; do
     if [ -e "$ROOT/$p" ]; then pass "component-map path $p exists"; else fail "component-map path $p missing from tree"; fi
   done
+  # Template-only files: a child that syncs from Janus (.janus-baseline) does not carry them.
+  if [ ! -f "$ROOT/.janus-baseline" ]; then
+    for p in baseline.txt .github/workflows/release-baseline.yml; do
+      if [ -e "$ROOT/$p" ]; then pass "component-map path $p exists"; else fail "component-map path $p missing from tree"; fi
+    done
+  fi
   n=$(ls "$ROOT"/.claude/hooks/*.sh 2>/dev/null | wc -l | tr -d ' ')
   if grep -qE "hooks/ +$n shell hooks" "$ROOT/docs/ARCHITECTURE.md"; then pass "component-map hook count is $n"; else fail "component map hook count != $n (expected line matching 'hooks/ +$n shell hooks')"; fi
   n=$(ls -d "$ROOT"/.claude/skills/*/ 2>/dev/null | wc -l | tr -d ' ')
@@ -279,10 +285,18 @@ grep -q -- '--match-head-commit "\$HEAD_SHA"' "$wf" && pass "merge-when-green.ym
 grep -q 'gh workflow run verify.yml' "$wf" && grep -q 'workflow_dispatch:' "$ROOT/.github/workflows/verify.yml" && pass "a merge re-runs verify on the base branch" || fail "merge-when-green must dispatch verify on the base branch after merging"
 grep -q "workflow_run.event == 'workflow_dispatch'" "$wf" && pass "merge-when-green.yml accepts dispatched verify runs" || fail "merge-when-green.yml must accept verify runs started by dispatch (sync-baseline opens PRs whose pull_request runs wait for approval)"
 sw="$ROOT/.github/workflows/sync-baseline.yml"
-grep -q "hashFiles('.janus-baseline')" "$sw" && pass "sync-baseline.yml runs only in opted-in repos" || fail "sync-baseline.yml must skip repos without .janus-baseline"
+grep -q 'if \[ ! -f .janus-baseline \]' "$sw" && pass "sync-baseline.yml runs only in opted-in repos" || fail "sync-baseline.yml must skip repos without .janus-baseline"
+if grep -nE "^[[:space:]]*if:.*hashFiles" "$ROOT"/.github/workflows/*.yml >/dev/null; then fail "a job-level if: calls hashFiles(), which GitHub does not allow there"; else pass "no job-level if: calls hashFiles()"; fi
+if command -v actionlint >/dev/null 2>&1; then
+  if al=$(actionlint "$ROOT"/.github/workflows/*.yml 2>&1); then pass "actionlint: workflows clean"; else fail "actionlint: $al"; fi
+else
+  echo "  skip: actionlint unavailable — workflow lint skipped (CI installs it)"
+fi
 grep -q 'gh workflow run verify.yml --repo "\$REPO" --ref "\$branch"' "$sw" && pass "sync-baseline.yml dispatches verify on its branch" || fail "sync-baseline.yml must dispatch verify on the sync branch"
 grep -q "grep -qE '\^\[A-Za-z0-9._-\]+/\[A-Za-z0-9._-\]+\$'" "$sw" && grep -q "grep -E '\^baseline-v\[0-9\]+\$'" "$sw" && pass "sync-baseline.yml validates the upstream name and tag" || fail "sync-baseline.yml must validate the upstream and tag names"
-[ ! -e "$ROOT/.janus-baseline" ] && pass "the template itself has no .janus-baseline (it does not sync from itself)" || fail "the template must not carry a .janus-baseline lock"
+if [ -f "$ROOT/baseline.txt" ]; then
+  [ ! -e "$ROOT/.janus-baseline" ] && pass "the template itself has no .janus-baseline (it does not sync from itself)" || fail "a repo with baseline.txt is the template and must not carry a .janus-baseline lock"
+fi
 grep -q '^name: verify$' "$ROOT/.github/workflows/verify.yml" && pass "verify workflow keeps the name merge-when-green waits on" || fail "verify.yml must stay named 'verify'"
 
 echo "== sync-baseline.sh (template updates into a child) =="
@@ -339,10 +353,54 @@ out=$(runsync "$SB/v1" baseline-v1); rc=$?
 [ "$rc" -eq 2 ] && echo "$out" | grep -q 'not opted in' && pass "sync: no lock -> exit 2 (not opted in)" || fail "sync: no lock (rc $rc, out: $out)"
 # The real manifest names only files that exist and paths the script accepts.
 bl_bad=""
-while IFS= read -r p; do
+[ -f "$ROOT/baseline.txt" ] && while IFS= read -r p; do
   case "$p" in .claude/*|scripts/*|docs/*) [ -f "$ROOT/$p" ] || bl_bad="$bl_bad $p" ;; *) bl_bad="$bl_bad $p" ;; esac
 done < <(grep -vE '^[[:space:]]*(#|$)' "$ROOT/baseline.txt")
+[ -f "$ROOT/baseline.txt" ] || pass "no baseline.txt here (a child): manifest check skipped"
 [ -z "$bl_bad" ] && pass "baseline.txt lists only existing, syncable files" || fail "baseline.txt bad entries:$bl_bad"
+# The script is itself a baseline file: replacing it mid-run must not break the run.
+mk_up "$SB/s1" 1; printf 'scripts/a.sh\nscripts/sync-baseline.sh\n' > "$SB/s1/baseline.txt"; cp "$ROOT/scripts/sync-baseline.sh" "$SB/s1/scripts/"
+mk_child; runsync "$SB/s1" baseline-v1 >/dev/null
+cp -r "$SB/s1" "$SB/s2"; { head -1 "$ROOT/scripts/sync-baseline.sh"; printf '# %.0s' $(seq 1 400); echo; tail -n +2 "$ROOT/scripts/sync-baseline.sh"; } > "$SB/s2/scripts/sync-baseline.sh"; chmod +x "$SB/s2/scripts/sync-baseline.sh"
+out=$(runsync "$SB/s2" baseline-v2); rc=$?
+[ "$rc" -eq 0 ] && grep -q '^version baseline-v2$' "$SB/child/.janus-baseline" && pass "sync: replacing its own script mid-run still finishes and writes the lock" || fail "sync: self-update (rc $rc, out: $out)"
+# A kept-local file with no lock entry, listed last, must not stop the lock rewrite.
+mk_child; runsync "$SB/v1" baseline-v1 >/dev/null
+cp -r "$SB/v2" "$SB/v2z"; printf 'scripts/a.sh\ndocs/b.md\nscripts/z.sh\n' > "$SB/v2z/baseline.txt"; echo up > "$SB/v2z/scripts/z.sh"; echo mine > "$SB/child/scripts/z.sh"
+out=$(runsync "$SB/v2z" baseline-v2); rc=$?
+[ "$rc" -eq 1 ] && grep -q '^version baseline-v2$' "$SB/child/.janus-baseline" && [ ! -e "$SB/child/.janus-baseline.tmp" ] && grep -q mine "$SB/child/scripts/z.sh" \
+  && pass "sync: trailing kept-local file still rewrites the lock, no .tmp left" || fail "sync: trailing kept-local (rc $rc, out: $out)"
+# Duplicate manifest lines are collapsed, not written twice into the lock.
+mk_child; cp -r "$SB/v1" "$SB/vd"; printf 'scripts/a.sh\ndocs/b.md\ndocs/b.md\n' > "$SB/vd/baseline.txt"
+runsync "$SB/vd" baseline-v1 >/dev/null
+[ "$(grep -c ' docs/b.md$' "$SB/child/.janus-baseline")" = 1 ] && pass "sync: duplicate manifest line written once" || fail "sync: duplicate manifest line"
+# Symlinks: never follow one out of either tree.
+SECRET="$SB/secret.txt"; echo SECRET > "$SECRET"
+mk_up "$SB/vl" 1; ln -sf "$SECRET" "$SB/vl/docs/b.md"
+mk_child; out=$(runsync "$SB/vl" baseline-v1); rc=$?
+[ "$rc" -eq 2 ] && ! grep -rq SECRET "$SB/child" && pass "sync: refuses an upstream file that is a symlink" || fail "sync: upstream symlink (rc $rc, out: $out)"
+mk_up "$SB/vl2" 1; mv "$SB/vl2/docs" "$SB/outdir"; ln -s "$SB/outdir" "$SB/vl2/docs"
+mk_child; out=$(runsync "$SB/vl2" baseline-v1); rc=$?
+[ "$rc" -eq 2 ] && pass "sync: refuses an upstream directory that is a symlink" || fail "sync: upstream dir symlink (rc $rc, out: $out)"
+mk_child; mkdir -p "$SB/child/docs"; echo keep > "$SB/target.md"; ln -s "$SB/target.md" "$SB/child/docs/b.md"
+out=$(runsync "$SB/v1" baseline-v1); rc=$?
+[ "$rc" -eq 2 ] && grep -q keep "$SB/target.md" && pass "sync: never writes through a local symlink" || fail "sync: local symlink (rc $rc, out: $out)"
+# The lock is input too: a bad path or line refuses before anything is removed.
+for line in "sha256 $(printf 'a%.0s' $(seq 64)) ../victim.txt" "sha256 $(printf 'a%.0s' $(seq 64)) CLAUDE.md" "sha256 nothex docs/b.md" "garbage line"; do
+  mk_child; echo victim > "$SB/victim.txt"; echo mine > "$SB/child/CLAUDE.md"
+  printf '%s\n' "$line" >> "$SB/child/.janus-baseline"
+  out=$(runsync "$SB/v1" baseline-v1); rc=$?
+  [ "$rc" -eq 2 ] && [ -f "$SB/victim.txt" ] && [ -f "$SB/child/CLAUDE.md" ] && pass "sync: refuses lock line '${line:0:24}…'" || fail "sync: lock line '$line' (rc $rc, out: $out)"
+done
+for badp in 'docs/a b.md'; do
+  mk_up "$SB/bad" 9; printf '%s\n' "$badp" > "$SB/bad/baseline.txt"
+  mk_child; out=$(runsync "$SB/bad" baseline-v9); rc=$?
+  [ "$rc" -eq 2 ] && pass "sync: refuses manifest path with whitespace" || fail "sync: whitespace path (rc $rc, out: $out)"
+done
+# A CRLF lock still reads.
+mk_child; runsync "$SB/v1" baseline-v1 >/dev/null; sed -i 's/$/\r/' "$SB/child/.janus-baseline"
+out=$(runsync "$SB/v2" baseline-v2); rc=$?
+[ "$rc" -eq 0 ] && grep -q b2 "$SB/child/docs/b.md" && pass "sync: CRLF lock read correctly" || fail "sync: CRLF lock (rc $rc, out: $out)"
 rm -rf "$SB"
 
 echo "== check-loops.sh (loop manifest) =="
