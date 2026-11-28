@@ -542,7 +542,7 @@ d=$(dupe_ids "$ROOT/docs/DECISIONS.md" "DL-")
 # The id is read whole, slug included. Read as digits only, entries minted on
 # one day all matched `## L-<date>` and failed this check, which made the
 # date-plus-slug id unusable for more than one entry a day (found in
-# daemon-pocket-game, which carried the fix; overlord carries it too).
+# child-f, which carried the fix; overlord carries it too).
 d=$(grep -oE '^## L-[A-Za-z0-9-]+' "$ROOT/.claude/memory/LEARNINGS.md" 2>/dev/null | sort | uniq -d)
 [ -z "$d" ] && pass "LEARNINGS.md has no duplicate learning id" || fail "LEARNINGS.md has duplicate learning id(s): $d"
 # Red-first proof the check can actually fail: a fixture file with a known dupe.
