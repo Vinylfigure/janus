@@ -18,7 +18,9 @@
 # through a symlink on either side; and on a malformed lock.
 #
 # Output: one line per action (add, update, remove, kept-local). Exit codes:
-#   0  changes applied, no local edits kept    1  changes applied, local edits kept
+#   0  changes applied, nothing to review      1  changes applied, needs review:
+#      a local edit was kept, or a file was removed (a removal follows the lock,
+#      and the lock is not a protected file, so a person checks it)
 #   3  already at <version>, nothing to do      4  first adoption applied
 #   2  usage or input error
 set -uo pipefail
@@ -30,14 +32,14 @@ die() { echo "sync-baseline: $1" >&2; exit 2; }
 # This script is itself a baseline file, so a sync may replace it. Bash reads
 # a script as it runs, so run from a private copy, never from the file we
 # might overwrite.
-if [ -z "${SYNC_BASELINE_ROOT:-}" ]; then
+if [ -z "${SYNC_BASELINE_SELF:-}" ] || [ "$0" != "$SYNC_BASELINE_SELF" ]; then
   root=$(cd "$(dirname "$0")/.." && pwd) || die "cannot find the repo root"
   self=$(mktemp) || die "mktemp failed"
   cp "$0" "$self" || die "cannot copy myself"
-  SYNC_BASELINE_ROOT="$root" exec bash "$self" "$@"
+  SYNC_BASELINE_ROOT="$root" SYNC_BASELINE_SELF="$self" exec bash "$self" "$@"
 fi
 ROOT="$SYNC_BASELINE_ROOT"
-trap 'rm -f "$0"' EXIT
+trap 'rm -f "$SYNC_BASELINE_SELF"' EXIT
 
 printf '%s' "$VERSION" | grep -qE '^[A-Za-z0-9._-]+$' || die "invalid version '$VERSION'"
 UP=$(cd "$UP" 2>/dev/null && pwd) || die "no upstream checkout at $1"
@@ -73,7 +75,7 @@ while IFS= read -r line; do
     "upstream "*) upstream=${line#upstream } ;;
     "version "*) current=${line#version } ;;
     "sha256 "*)
-      set -- $line
+      set -f; set -- $line; set +f
       [ "$#" -eq 3 ] && printf '%s' "$2" | grep -qE '^[0-9a-f]{64}$' && valid_path "$3" \
         || die "malformed lock line: $line"
       OLD[$3]=$2 ;;
@@ -126,7 +128,7 @@ for p in "${!OLD[@]}"; do
   dst="$ROOT/$p"
   [ -f "$dst" ] || continue
   if [ "$(sha "$dst")" = "${OLD[$p]}" ]; then
-    echo "remove $p"; rm -f "$dst" || die "cannot remove $p"
+    echo "remove $p"; rm -f "$dst" || die "cannot remove $p"; kept=1
   else
     echo "kept-local $p (dropped upstream, edited here)"; kept=1
   fi

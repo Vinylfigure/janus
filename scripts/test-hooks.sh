@@ -294,9 +294,8 @@ else
 fi
 grep -q 'gh workflow run verify.yml --repo "\$REPO" --ref "\$branch"' "$sw" && pass "sync-baseline.yml dispatches verify on its branch" || fail "sync-baseline.yml must dispatch verify on the sync branch"
 grep -q "grep -qE '\^\[A-Za-z0-9._-\]+/\[A-Za-z0-9._-\]+\$'" "$sw" && grep -q "grep -E '\^baseline-v\[0-9\]+\$'" "$sw" && pass "sync-baseline.yml validates the upstream name and tag" || fail "sync-baseline.yml must validate the upstream and tag names"
-if [ -f "$ROOT/baseline.txt" ]; then
-  [ ! -e "$ROOT/.janus-baseline" ] && pass "the template itself has no .janus-baseline (it does not sync from itself)" || fail "a repo with baseline.txt is the template and must not carry a .janus-baseline lock"
-fi
+grep -q 'if \[ ! -f baseline.txt \] || \[ -f .janus-baseline \]' "$ROOT/.github/workflows/release-baseline.yml" 2>/dev/null \
+  && pass "release-baseline.yml tags nothing in a repo that syncs from an upstream" || { [ -f "$ROOT/.janus-baseline" ] && [ ! -f "$ROOT/.github/workflows/release-baseline.yml" ] && pass "no release-baseline.yml here (a child)"; } || fail "release-baseline.yml must exit early in a repo with .janus-baseline"
 grep -q '^name: verify$' "$ROOT/.github/workflows/verify.yml" && pass "verify workflow keeps the name merge-when-green waits on" || fail "verify.yml must stay named 'verify'"
 
 echo "== sync-baseline.sh (template updates into a child) =="
@@ -340,8 +339,8 @@ out=$(runsync "$SB/v3" baseline-v3); rc=$?
 mk_child; runsync "$SB/v1" baseline-v1 >/dev/null
 mk_up "$SB/v4" 4; printf 'scripts/a.sh\n' > "$SB/v4/baseline.txt"
 out=$(runsync "$SB/v4" baseline-v4); rc=$?
-[ "$rc" -eq 0 ] && [ ! -e "$SB/child/docs/b.md" ] && ! grep -q 'docs/b.md' "$SB/child/.janus-baseline" \
-  && pass "sync: dropped untouched file removed and unlocked" || fail "sync: dropped file removed (rc $rc, out: $out)"
+[ "$rc" -eq 1 ] && [ ! -e "$SB/child/docs/b.md" ] && ! grep -q 'docs/b.md' "$SB/child/.janus-baseline" \
+  && pass "sync: dropped untouched file removed and unlocked, exit 1 for review" || fail "sync: dropped file removed (rc $rc, out: $out)"
 # Unsafe manifests and missing opt-in refuse.
 for badp in '../evil' '/etc/passwd' 'CLAUDE.md' '.github/workflows/x.yml'; do
   mk_up "$SB/bad" 9; printf '%s\n' "$badp" > "$SB/bad/baseline.txt"
@@ -397,6 +396,19 @@ for badp in 'docs/a b.md'; do
   mk_child; out=$(runsync "$SB/bad" baseline-v9); rc=$?
   [ "$rc" -eq 2 ] && pass "sync: refuses manifest path with whitespace" || fail "sync: whitespace path (rc $rc, out: $out)"
 done
+# A tampered lock naming an in-root file outside the baseline: removal is held for review.
+mk_child; runsync "$SB/v1" baseline-v1 >/dev/null; mkdir -p "$SB/child/docs"; echo mine > "$SB/child/docs/DECISIONS.md"
+printf 'sha256 %s docs/DECISIONS.md\n' "$(sha256sum "$SB/child/docs/DECISIONS.md" | cut -d' ' -f1)" >> "$SB/child/.janus-baseline"
+out=$(runsync "$SB/v2" baseline-v2); rc=$?
+[ "$rc" -eq 1 ] && echo "$out" | grep -q '^remove docs/DECISIONS.md$' && pass "sync: any removal exits 1 so the PR holds" || fail "sync: removal held (rc $rc, out: $out)"
+# A glob in a lock line is a literal, never expanded against the tree.
+mk_child; runsync "$SB/v1" baseline-v1 >/dev/null; printf 'sha256 %s docs/*.md\n' "$(printf 'a%.0s' $(seq 64))" >> "$SB/child/.janus-baseline"
+out=$(runsync "$SB/v2" baseline-v2); rc=$?
+grep -q 'docs/\*\.md' "$SB/child/.janus-baseline" && fail "sync: glob lock line kept verbatim in the new lock" || pass "sync: glob in a lock line is not expanded (b.md still synced: $(grep -c ' docs/b.md$' "$SB/child/.janus-baseline"))"
+# A preset SYNC_BASELINE_ROOT must not make the script delete itself.
+mk_child; SYNC_BASELINE_ROOT="$SB/child" SYNC_BASELINE_SELF="" bash -c 'cd "$1" && ./scripts/sync-baseline.sh "$2" baseline-v1 >/dev/null 2>&1' _ "$SB/child" "$SB/v1"
+[ -f "$SB/child/scripts/sync-baseline.sh" ] && pass "sync: preset environment does not delete the real script" || fail "sync: script deleted itself under a preset environment"
+grep -q "isCrossRepository | not" "$ROOT/.github/workflows/sync-baseline.yml" && pass "sync-baseline.yml ignores fork PRs when checking for an earlier proposal" || fail "sync-baseline.yml must not count fork PRs"
 # A CRLF lock still reads.
 mk_child; runsync "$SB/v1" baseline-v1 >/dev/null; sed -i 's/$/\r/' "$SB/child/.janus-baseline"
 out=$(runsync "$SB/v2" baseline-v2); rc=$?

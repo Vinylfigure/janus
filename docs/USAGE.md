@@ -220,7 +220,8 @@ dashboard, weekly harvest) was removed on 2026-11-28 — its specs are under
   `scripts/sync-baseline.sh`, opens a `baseline/<tag>` PR and dispatches
   `verify` on it, and `merge-when-green` merges it. After adoption, files the
   child edited are kept, never overwritten; the PR then carries `hold` and
-  lists them. A PR that changes `.claude/hooks/` or `scripts/merge-gate.sh`
+  lists them. A release that removes a file also holds, so you see every
+  deletion before it lands. A PR that changes `.claude/hooks/` or `scripts/merge-gate.sh`
   holds too, because those paths are protected.
 - **To opt an existing child in** (once per repo, by hand or in a session):
   copy `scripts/sync-baseline.sh`, `scripts/merge-gate.sh` and the

@@ -51,12 +51,12 @@ jobs:
         run: |
           prs=$(gh pr list --repo "$REPO" --head "$HEAD_BRANCH" --base "$BASE" --state open --json number,headRefOid \
             | jq -r --arg sha "$HEAD_SHA" 'map(select(.headRefOid == $sha)) | map(.number) | join(" ")')
-          set -- $prs
-          if [ "$#" -ne 1 ]; then
-            echo "expected one open PR for $HEAD_BRANCH at $HEAD_SHA, found ${#}: nothing merged"
+          read -r -a found <<< "$prs"
+          if [ "${#found[@]}" -ne 1 ]; then
+            echo "expected one open PR for $HEAD_BRANCH at $HEAD_SHA, found ${#found[@]}: nothing merged"
             exit 0
           fi
-          pr=$1
+          pr=${found[0]}
           gh pr view "$pr" --repo "$REPO" \
             --json state,isDraft,isCrossRepository,baseRefName,labels,files,changedFiles,headRefOid > pr.json
           if decision=$(./scripts/merge-gate.sh "$HEAD_SHA" "$BASE" < pr.json); then

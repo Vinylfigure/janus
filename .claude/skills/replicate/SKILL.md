@@ -30,6 +30,7 @@ repository has learned that is true anywhere — heredity, not just copying.
    - Leave `.claude/memory/recalibrated-at` absent in the child: the stamp certifies a completed `/recalibrate` run, and a provisioning stamp is a false green (L-020) — absence makes the staleness nudge fire honestly once the child bootstraps.
    - Truncate the child's `.claude/memory/sources-seen.md` to its header and marker. A fresh repo has verified nothing; inheriting the parent's watermark would make it skip sources it has never read.
    - Reset the child's `.github/` machinery so it is born with declared loops, never inherited arming: in `loops.yaml`, set every entry `enabled: false` and clear `armed_by` (the declaration crosses; the arming is re-earned at the child's `/bootstrap`, L-048); keep the workflows as-is; rewrite `CODEOWNERS` to the child's owner.
+   - Delete the child's `baseline.txt` — the manifest belongs to the template; the child syncs from it through `.janus-baseline` (step 5).
    - Delete the child's `docs/archive/` — dated reports and retired specs describe the template's history, not the child.
 4. Rewrite identity in the child: CLAUDE.md title + facts block (project name, purpose, `Stack: NOT BOOTSTRAPPED — run /bootstrap`), README title and first paragraph.
 5. Opt the child into baseline sync: write `.janus-baseline` containing `upstream <owner>/<template-repo>`, and tell the user to turn on **Allow GitHub Actions to create and approve pull requests** in the child's Actions settings. Its first sync arrives as an adoption PR held for review.

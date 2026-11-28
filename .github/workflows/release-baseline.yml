@@ -39,8 +39,8 @@ jobs:
           [ -n "$BRANCH" ] || { echo "cannot read the default branch"; exit 1; }
           head=$(git rev-parse HEAD)
           last=$(git tag --list 'baseline-v*' | grep -E '^baseline-v[0-9]+$' | sort -V | tail -1)
-          paths=$(grep -vE '^[[:space:]]*(#|$)' baseline.txt)
-          if [ -n "$last" ] && git diff --quiet "$last" HEAD -- baseline.txt $paths; then
+          mapfile -t paths < <(grep -vE '^[[:space:]]*(#|$)' baseline.txt)
+          if [ -n "$last" ] && git diff --quiet "$last" HEAD -- baseline.txt "${paths[@]}"; then
             echo "baseline unchanged since $last"
             exit 0
           fi
