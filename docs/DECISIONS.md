@@ -95,3 +95,25 @@ new entry that cites the superseded ID — never by editing history.
 - Supersedes: the merge boundary in docs/archive/MERGE-POLICY.md, which
   covered all machinery under scripts, .github and .claude and also held a
   PR whose branch was behind.
+
+## DL-2026-11-28-baseline-sync · Children pull template updates as PRs
+
+- Context: children inherited the template only at stamp time; template
+  fixes never reached existing repos (#89).
+- Decided by: operator (Vinylfigure), in session, 2026-11-28 ("go do it"
+  on #89).
+- Decision: `baseline.txt` names the files every child carries verbatim.
+  Janus tags `baseline-vN` when one changes on a green commit; an opted-in
+  child pulls the newest tag daily and opens a PR with its own token, which
+  `merge-when-green` merges. A file the child edited is kept, never
+  overwritten, and the PR holds. Workflow files are outside the baseline
+  because a workflow's own token cannot write them, and `CLAUDE.md`,
+  `verify.sh`, settings and the ledger are outside it because each child
+  specializes them.
+- Accepted: a child must turn on "Allow GitHub Actions to create and
+  approve pull requests" once; first adoption overwrites local copies and
+  is a held PR; dispatched verify runs test the branch head rather than
+  its merge with the base, and anyone with write access can dispatch one
+  to stand in for a red merge-ref run; `.janus-baseline` is not a
+  protected path, so a PR that repoints `upstream` merges like any other.
+- Supersedes: "Existing children do not auto-update" (docs/SELF-IMPROVEMENT.md).

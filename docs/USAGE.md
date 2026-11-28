@@ -211,8 +211,31 @@ dashboard, weekly harvest) was removed on 2026-11-28 — its specs are under
   child's rules block, and for exactly that reason each one needs your
   explicit yes during `/replicate`: the generation boundary is a review
   gate against inheriting a bad (or poisoned) rule unreviewed.
-- Children do **not** auto-update from the template. To backport a template
-  improvement into an existing child, cherry-pick the commit.
+- Children **stay on the baseline** once they opt in. `baseline.txt` lists
+  the files every child carries verbatim (skills, agents, hooks, scaffold
+  scripts and docs — not `CLAUDE.md`, `verify.sh`, settings, the ledger or
+  workflows). When one of those changes on a green `main`, Janus's daily
+  `release-baseline` job tags `baseline-vN`. A child with a `.janus-baseline`
+  lock runs `sync-baseline` daily: it applies the newest tag with
+  `scripts/sync-baseline.sh`, opens a `baseline/<tag>` PR and dispatches
+  `verify` on it, and `merge-when-green` merges it. After adoption, files the
+  child edited are kept, never overwritten; the PR then carries `hold` and
+  lists them. A release that removes a file also holds, so you see every
+  deletion before it lands. A PR that changes `.claude/hooks/` or `scripts/merge-gate.sh`
+  holds too, because those paths are protected.
+- **To opt an existing child in** (once per repo, by hand or in a session):
+  copy `scripts/sync-baseline.sh`, `scripts/merge-gate.sh` and the
+  `sync-baseline`, `merge-when-green`, `release-baseline` and `verify`
+  workflows from Janus (`release-baseline` does nothing in a child; the
+  synced tests expect it),
+  add a `.janus-baseline` file containing the line `upstream <owner>/janus`,
+  and turn on **Settings > Actions > General > Workflow permissions > Allow
+  GitHub Actions to create and approve pull requests**. The first sync is an
+  adoption PR held for your review. Adoption overwrites local copies of
+  baseline files, which is why it holds. It only adds and updates: files the
+  template has since retired (such as the old `ship` or `work-loop` skills)
+  stay until you delete them, because nothing records that the child had them. Workflow files never sync — a workflow's
+  own token cannot write them — so a change to one is copied by hand.
 - Improving Janus itself is just feature work (see the dogfooding rules in
   [SELF-IMPROVEMENT.md](SELF-IMPROVEMENT.md#improving-janus-itself-dogfooding)),
   and `scripts/verify.sh full` keeps the hook plumbing honest in CI.

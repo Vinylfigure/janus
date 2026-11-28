@@ -27,6 +27,12 @@ jobs:
       # of its legs directly keeps CI passing while its green certifies less:
       # this job ran ./scripts/test-hooks.sh until 2026-08-22, so check-loops,
       # check-ledger-aging and the AGENTS.md drift gate never ran in CI at all.
+      # Workflow lint: test-hooks.sh runs actionlint when it is on PATH. A YAML
+      # parse alone missed a job-level hashFiles() that GitHub rejects.
+      - name: Install actionlint
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - name: Run the verification loop
         run: |
           git config user.email "ci@janus.local"

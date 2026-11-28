@@ -8,6 +8,11 @@ name: merge-when-green
 # the gate script, and the gate script is itself a protected path, so a pull
 # request cannot loosen the check that judges it.
 #
+# A verify run started by dispatch counts too: a PR that a workflow opened
+# (sync-baseline) gets pull_request runs that wait for approval, so that job
+# dispatches verify on the PR branch instead. The gate still requires the
+# PR's head to be the verified commit.
+#
 # A merge made with GITHUB_TOKEN starts no push workflow, so after merging
 # this job dispatches verify on the base branch: two PRs that each passed
 # alone are then tested together, and a red result is visible on main.
@@ -29,7 +34,7 @@ concurrency:
 jobs:
   merge:
     if: >-
-      github.event.workflow_run.event == 'pull_request' &&
+      (github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'workflow_dispatch') &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
@@ -46,12 +51,12 @@ jobs:
         run: |
           prs=$(gh pr list --repo "$REPO" --head "$HEAD_BRANCH" --base "$BASE" --state open --json number,headRefOid \
             | jq -r --arg sha "$HEAD_SHA" 'map(select(.headRefOid == $sha)) | map(.number) | join(" ")')
-          set -- $prs
-          if [ "$#" -ne 1 ]; then
-            echo "expected one open PR for $HEAD_BRANCH at $HEAD_SHA, found ${#}: nothing merged"
+          read -r -a found <<< "$prs"
+          if [ "${#found[@]}" -ne 1 ]; then
+            echo "expected one open PR for $HEAD_BRANCH at $HEAD_SHA, found ${#found[@]}: nothing merged"
             exit 0
           fi
-          pr=$1
+          pr=${found[0]}
           gh pr view "$pr" --repo "$REPO" \
             --json state,isDraft,isCrossRepository,baseRefName,labels,files,changedFiles,headRefOid > pr.json
           if decision=$(./scripts/merge-gate.sh "$HEAD_SHA" "$BASE" < pr.json); then

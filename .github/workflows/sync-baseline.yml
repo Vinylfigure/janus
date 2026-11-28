@@ -1,0 +1,98 @@
+name: sync-baseline
+
+# Keeps a child repo on the Janus baseline. Runs only in a repo that has
+# opted in with a .janus-baseline lock (the template itself has none). When
+# the upstream has a newer baseline-vN tag, it runs scripts/sync-baseline.sh
+# against that tag, pushes a baseline/<tag> branch, opens a PR, and dispatches
+# verify on it; merge-when-green then merges it like any other PR.
+#
+# The PR is labelled `hold` (and waits for the operator) on first adoption or
+# when a locally edited file was kept. Sync PRs that change .claude/hooks/ or
+# scripts/merge-gate.sh also hold, because the merge gate protects them.
+#
+# Repository setting required: Settings > Actions > General > Workflow
+# permissions > "Allow GitHub Actions to create and approve pull requests".
+# Without it the job pushes the branch and fails at PR creation.
+# A PR opened with the workflow token gets pull_request runs that wait for
+# approval, so this job dispatches verify itself.
+
+on:
+  schedule:
+    - cron: "41 8 * * *"   # daily; never :00
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write     # create the hold label if the repo lacks it
+  actions: write    # dispatch verify on the sync branch
+
+concurrency:
+  group: sync-baseline
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Sync to the newest baseline release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ ! -f .janus-baseline ]; then echo "no .janus-baseline: this repo has not opted in"; exit 0; fi
+          BASE=$(gh repo view "$REPO" --json defaultBranchRef --jq .defaultBranchRef.name)
+          [ -n "$BASE" ] || { echo "cannot read the default branch"; exit 1; }
+          git checkout -q "origin/$BASE"
+          upstream=$(awk '$1=="upstream"{print $2}' .janus-baseline)
+          current=$(awk '$1=="version"{print $2}' .janus-baseline)
+          if ! printf '%s' "$upstream" | grep -qE '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$'; then
+            echo "lock names an invalid upstream: '$upstream'"; exit 1
+          fi
+          refs=$(git ls-remote --tags --refs "https://github.com/$upstream.git" 'baseline-v*') \
+            || { echo "cannot list tags in $upstream"; exit 1; }
+          tag=$(printf '%s\n' "$refs" | awk '{sub("refs/tags/","",$2); print $2}' \
+            | grep -E '^baseline-v[0-9]+$' | sort -V | tail -1 || true)
+          if [ -z "$tag" ]; then echo "no baseline release in $upstream yet"; exit 0; fi
+          if [ "$tag" = "$current" ]; then echo "already at $tag"; exit 0; fi
+          branch="baseline/$tag"
+          # Count only PRs from this repository: a fork can open a branch of the
+          # same name, and that must not make this repo skip the release.
+          existing=$(gh pr list --repo "$REPO" --head "$branch" --state all --json isCrossRepository \
+            --jq 'map(select(.isCrossRepository | not)) | length')
+          if [ "$existing" != "0" ]; then
+            echo "a PR for $branch already exists (open, merged or closed): nothing to do"; exit 0
+          fi
+          # A branch with no PR is a run that failed at PR creation: rebuild it.
+          git clone --quiet --depth 1 --branch "$tag" "https://github.com/$upstream.git" "$RUNNER_TEMP/upstream"
+          set +e
+          report=$(./scripts/sync-baseline.sh "$RUNNER_TEMP/upstream" "$tag")
+          rc=$?
+          set -e
+          case "$rc" in
+            0) note="Every changed file was untouched here, so this PR merges once verify passes (unless it changes a protected path)." ; hold=0 ;;
+            1) note="Some files need a look: kept-local ones were edited here and kept as they are; removed ones were dropped by the baseline. Check both before merging." ; hold=1 ;;
+            4) note="First adoption: every baseline file was written. Review the diff before merging." ; hold=1 ;;
+            3) echo "nothing to do"; exit 0 ;;
+            *) echo "$report"; echo "sync-baseline.sh failed with $rc"; exit 1 ;;
+          esac
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add -A
+          git commit -q -m "chore: sync Janus baseline to $tag" -m "$report"
+          git push -q --force origin "$branch"
+          bt=$(printf '\140'); fence="$bt$bt$bt"
+          body=$(printf '%s\n\nFrom %s at %s (was %s).\n\n%s\n%s\n%s\n' "$note" \
+            "$bt$upstream$bt" "$bt$tag$bt" "$bt${current:-none}$bt" "$fence" "$report" "$fence")
+          labels=()
+          if [ "$hold" -eq 1 ]; then
+            gh label create hold --repo "$REPO" --color B60205 --description "Waits for the operator" 2>/dev/null || true
+            labels=(--label hold)
+          fi
+          gh pr create --repo "$REPO" --base "$BASE" --head "$branch" \
+            --title "chore: sync Janus baseline to $tag" --body "$body" "${labels[@]}"
+          gh workflow run verify.yml --repo "$REPO" --ref "$branch"
