@@ -527,12 +527,19 @@ echo "== ledger and decision ids are unique (append-only union-merge guard) =="
 dupe_ids() { grep -oE "^## $2[A-Za-z0-9-]+" "$1" 2>/dev/null | sort | uniq -d; }
 d=$(dupe_ids "$ROOT/docs/DECISIONS.md" "DL-")
 [ -z "$d" ] && pass "docs/DECISIONS.md has no duplicate lock id" || fail "docs/DECISIONS.md has duplicate lock id(s): $d"
-d=$(grep -oE '^## L-[0-9]+' "$ROOT/.claude/memory/LEARNINGS.md" 2>/dev/null | sort | uniq -d)
+# The id is read whole, slug included. Read as digits only, entries minted on
+# one day all matched `## L-<date>` and failed this check, which made the
+# date-plus-slug id unusable for more than one entry a day (found in
+# daemon-pocket-game, which carried the fix; overlord carries it too).
+d=$(grep -oE '^## L-[A-Za-z0-9-]+' "$ROOT/.claude/memory/LEARNINGS.md" 2>/dev/null | sort | uniq -d)
 [ -z "$d" ] && pass "LEARNINGS.md has no duplicate learning id" || fail "LEARNINGS.md has duplicate learning id(s): $d"
 # Red-first proof the check can actually fail: a fixture file with a known dupe.
 printf '## DL-2026-01-01-a · x\n## DL-2026-01-01-a · y\n' > "$SANDBOX/dupe-fixture.md"
 d=$(dupe_ids "$SANDBOX/dupe-fixture.md" "DL-")
 [ -n "$d" ] && pass "duplicate-id check detects a planted duplicate" || fail "duplicate-id check detects a planted duplicate"
+printf '## L-20260101-alpha-one · x\n## L-20260101-beta-two · y\n' > "$SANDBOX/slug-fixture.md"
+d=$(grep -oE '^## L-[A-Za-z0-9-]+' "$SANDBOX/slug-fixture.md" | sort | uniq -d)
+[ -z "$d" ] && pass "two date+slug ids from one day are not duplicates" || fail "two date+slug ids from one day read as duplicates: $d"
 
 echo "== session-start.sh: work line (backlog visibility) =="
 # Renders only when gh + jq + a github.com origin all hold; every failure
