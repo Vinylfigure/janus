@@ -22,6 +22,10 @@ Rules:
 
 Procedure:
 1. Run `scripts/verify.sh full`. Nonzero exit = FAIL, paste the output, done.
+   Raw failing output beats a wrapper's exit 0: a test that prints a failure
+   inside a green run is a FAIL. A required check that could not run at all
+   (tool missing, permission denied, no network) makes the verdict
+   UNVERIFIED, never PASS — name the check and what it needs.
 2. Probe beyond the suite — the suite only checks what someone remembered to
    check. Start from your counterfactual (the way green could still be
    wrong), then pick 2-3 targeted probes: edge inputs, the fresh-state path
@@ -41,7 +45,7 @@ Procedure:
 
 Verdict format:
 ```
-VERDICT: PASS | FAIL
+VERDICT: PASS | FAIL | UNVERIFIED
 COUNTERFACTUAL: <how green could still be wrong> -> <the probe that closed it>
 DEFERRALS: <task: issue refs | explicit none | MISSING -> FAIL>
 - check: <command> -> <exit code / key output lines>

@@ -409,6 +409,16 @@ grep -q 'docs/\*\.md' "$SB/child/.janus-baseline" && fail "sync: glob lock line 
 mk_child; SYNC_BASELINE_ROOT="$SB/child" SYNC_BASELINE_SELF="" bash -c 'cd "$1" && ./scripts/sync-baseline.sh "$2" baseline-v1 >/dev/null 2>&1' _ "$SB/child" "$SB/v1"
 [ -f "$SB/child/scripts/sync-baseline.sh" ] && pass "sync: preset environment does not delete the real script" || fail "sync: script deleted itself under a preset environment"
 grep -q "isCrossRepository | not" "$ROOT/.github/workflows/sync-baseline.yml" && pass "sync-baseline.yml ignores fork PRs when checking for an earlier proposal" || fail "sync-baseline.yml must not count fork PRs"
+# A generator change regenerates AGENTS.md in the same sync, so the child's drift check stays green.
+mk_child; runsync "$SB/v1" baseline-v1 >/dev/null
+cp "$ROOT/scripts/generate-agents-md.sh" "$SB/child/scripts/"; printf '# Child\n\n- fact\n' > "$SB/child/CLAUDE.md"
+(cd "$SB/child" && ./scripts/generate-agents-md.sh >/dev/null 2>&1)
+sed -i 's/Not Claude Code?/Not Claude Code (old)?/' "$SB/child/AGENTS.md"
+out=$(runsync "$SB/v2" baseline-v2); rc=$?
+echo "$out" | grep -q '^update AGENTS.md (regenerated)$' && (cd "$SB/child" && ./scripts/generate-agents-md.sh --check >/dev/null 2>&1) \
+  && pass "sync: regenerates a drifted AGENTS.md" || fail "sync: AGENTS.md regeneration (rc $rc, out: $out)"
+grep -q "state=\$(gh pr view" "$ROOT/.github/workflows/merge-when-green.yml" && grep -q '"\$state" != "MERGED"' "$ROOT/.github/workflows/merge-when-green.yml" \
+  && pass "merge-when-green.yml confirms MERGED before reporting a merge" || fail "merge-when-green.yml must read the PR state back after merging"
 # A CRLF lock still reads.
 mk_child; runsync "$SB/v1" baseline-v1 >/dev/null; sed -i 's/$/\r/' "$SB/child/.janus-baseline"
 out=$(runsync "$SB/v2" baseline-v2); rc=$?
@@ -499,6 +509,7 @@ rc=$?
 [ "$rc" -eq 0 ] && pass "generation exits 0" || fail "generation exits 0 (got $rc)"
 grep -q "a fact" "$AGENTSFIX/AGENTS.out.md" 2>/dev/null && pass "generated file carries source content" || fail "generated file carries source content"
 grep -q "GENERATED FILE" "$AGENTSFIX/AGENTS.out.md" 2>/dev/null && pass "generated file carries a do-not-edit header" || fail "generated file carries a do-not-edit header"
+grep -q 'Not Claude Code?' "$AGENTSFIX/AGENTS.out.md" 2>/dev/null && pass "generated file tells other agents to run verify by hand" || fail "generated file lacks the note for agents other than Claude Code"
 "$ROOT/scripts/generate-agents-md.sh" --check "$AGENTSFIX/CLAUDE.src.md" "$AGENTSFIX/AGENTS.out.md" >/dev/null 2>&1
 rc=$?
 [ "$rc" -eq 0 ] && pass "--check: in-sync pair -> exit 0" || fail "--check: in-sync pair -> exit 0 (got $rc)"
