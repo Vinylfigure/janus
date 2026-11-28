@@ -1,4 +1,5 @@
-# Machinery paths route to the operator: changes to these paths always cross
-# a human owner's review.
+# Review routing only: the ruleset does not require code-owner review, so
+# this file requests a review but blocks nothing. What waits for the operator
+# is decided by scripts/merge-gate.sh (see docs/USAGE.md, "Ship when ready").
 /.github/ @Vinylfigure
 /scripts/ @Vinylfigure

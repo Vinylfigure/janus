@@ -79,10 +79,17 @@ shape of the work, and escalation is always proposed, never silent:
   plain GitHub issue labels: a `task:` issue carries leftover work with its
   done-means, a `question:` issue a decision waiting on you. The
   session-start status counts both; nothing consumes them automatically.
-- **Ship when ready**: in a local terminal, Claude Code's built-in `/ship`
-  pushes, opens the PR, and works review feedback and failing checks. It is
-  not available in cloud sessions; there, ask Claude to commit, push and open
-  the PR, and have it watch the PR.
+- **Ship when ready**: push the branch and open the PR in the same session.
+  Once `verify` passes on its current head, `merge-when-green` merges it.
+  It holds instead — and waits for you — when the PR is a draft, carries a
+  `hold`, `do-not-merge`, `question:` or `loop:hold` label (any case), comes
+  from a fork, targets another branch, changes more than 100 files, or
+  touches `.github/`, `.claude/settings*.json`, `.claude/hooks/` or
+  `scripts/merge-gate.sh`. A held PR reaches the gate again when it leaves
+  draft, loses a label, or gets a new push; you can also merge it yourself.
+  After each merge it makes, the job re-runs `verify` on `main`. In a local
+  terminal, Claude Code's built-in `/ship` can also work review feedback and
+  failing checks; it is not available in cloud sessions.
 
 ## Session rituals (the self-learning loop)
 
