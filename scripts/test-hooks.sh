@@ -239,8 +239,8 @@ for m in quick:start quick:end full:start full:end; do
 done
 
 echo "== merge-gate.sh (which PRs merge without the operator) =="
-mg() { printf '%s' "$1" | "$ROOT/scripts/merge-gate.sh" "${2:-abc}" 2>&1; }
-OKPR='{"state":"OPEN","isCrossRepository":false,"isDraft":false,"headRefOid":"abc","labels":[],"changedFiles":2,"files":[{"path":"docs/USAGE.md"},{"path":"scripts/verify.sh"}]}'
+mg() { printf '%s' "$1" | "$ROOT/scripts/merge-gate.sh" "${2:-abc}" main 2>&1; }
+OKPR='{"state":"OPEN","isCrossRepository":false,"isDraft":false,"baseRefName":"main","headRefOid":"abc","labels":[{"name":"docs"}],"changedFiles":3,"files":[{"path":"docs/USAGE.md"},{"path":"scripts/verify.sh"},{"path":".claude/skills/reflect/SKILL.md"}]}'
 withj() { printf '%s' "$OKPR" | jq -c "$1"; }
 out=$(mg "$OKPR"); rc=$?
 [ "$rc" -eq 0 ] && [ "$out" = "MERGE" ] && pass "merge-gate: ordinary green PR -> MERGE" || fail "merge-gate: ordinary green PR -> MERGE (rc $rc, got: $out)"
@@ -251,23 +251,32 @@ check_hold() {
 }
 check_hold "draft" "$(withj '.isDraft=true')" "draft"
 check_hold "fork" "$(withj '.isCrossRepository=true')" "this repository"
+check_hold "other base branch" "$(withj '.baseRefName="release"')" "does not target main"
 check_hold "closed PR" "$(withj '.state="MERGED"')" "not open"
 check_hold "head moved" "$OKPR" "head moved" "def"
-check_hold "hold label" "$(withj '.labels=[{"name":"hold"}]')" "label hold"
-check_hold "question: label" "$(withj '.labels=[{"name":"question:"}]')" "label question:"
-check_hold "workflow change" "$(withj '.files+=[{"path":".github/workflows/verify.yml"}] | .changedFiles=3')" ".github/workflows/verify.yml"
-check_hold "settings change" "$(withj '.files=[{"path":".claude/settings.json"}] | .changedFiles=1')" ".claude/settings.json"
+for l in hold do-not-merge question: loop:hold Hold " HOLD "; do
+  check_hold "label '$l'" "$(printf '%s' "$OKPR" | jq -c --arg l "$l" '.labels=[{"name":$l}]')" "label"
+done
+for f in .github/workflows/verify.yml .github/CODEOWNERS .claude/settings.json .claude/settings.local.json .claude/hooks/session-start.sh scripts/merge-gate.sh; do
+  check_hold "change to $f" "$(printf '%s' "$OKPR" | jq -c --arg f "$f" '.files+=[{"path":$f}] | .changedFiles=4')" "$f"
+done
 check_hold "truncated file list" "$(withj '.changedFiles=150')" "incomplete"
-check_hold "missing file list" "$(withj 'del(.files)')" "unreadable"
-check_hold "missing state" "$(withj 'del(.state)')" "not open"
-out=$(printf 'not json' | "$ROOT/scripts/merge-gate.sh" abc 2>/dev/null); rc=$?
-[ "$rc" -eq 2 ] && pass "merge-gate: unreadable input -> exit 2" || fail "merge-gate: unreadable input -> exit 2 (got $rc)"
-"$ROOT/scripts/merge-gate.sh" </dev/null >/dev/null 2>&1; rc=$?
-[ "$rc" -eq 2 ] && pass "merge-gate: no sha -> exit 2" || fail "merge-gate: no sha -> exit 2 (got $rc)"
+check_hold "no files" "$(withj '.files=[] | .changedFiles=0')" "no files"
+# Malformed shapes must hold, never read as "nothing to object to".
+for bad in 'del(.files)' '.files=null' '.files+=[{"path":null}]' '.files=[".github/x"]' '.files+=[{"path":7}]' \
+           'del(.labels)' '.labels=null' '.labels=["hold"]' '.labels={"hold":1}' 'del(.state)' '.changedFiles="3"' 'del(.baseRefName)'; do
+  check_hold "malformed: $bad" "$(withj "$bad")" "unreadable"
+done
+out=$(printf 'not json' | "$ROOT/scripts/merge-gate.sh" abc main 2>/dev/null); rc=$?
+[ "$rc" -eq 2 ] && pass "merge-gate: non-JSON input -> exit 2" || fail "merge-gate: non-JSON input -> exit 2 (got $rc)"
+"$ROOT/scripts/merge-gate.sh" abc </dev/null >/dev/null 2>&1; rc=$?
+[ "$rc" -eq 2 ] && pass "merge-gate: missing base arg -> exit 2" || fail "merge-gate: missing base arg -> exit 2 (got $rc)"
 wf="$ROOT/.github/workflows/merge-when-green.yml"
-grep -q 'workflow_run' "$wf" && grep -q 'workflows: \[verify\]' "$wf" && pass "merge-when-green.yml runs after verify" || fail "merge-when-green.yml must trigger on the verify workflow_run"
+grep -q 'workflows: \[verify\]' "$wf" && pass "merge-when-green.yml runs after verify" || fail "merge-when-green.yml must trigger on the verify workflow_run"
 grep -q "conclusion == 'success'" "$wf" && pass "merge-when-green.yml acts only on a passing run" || fail "merge-when-green.yml must require a successful verify run"
+grep -q 'head_repository.full_name == github.repository' "$wf" && pass "merge-when-green.yml ignores runs from forks" || fail "merge-when-green.yml must ignore fork runs"
 grep -q -- '--match-head-commit "\$HEAD_SHA"' "$wf" && pass "merge-when-green.yml merges only the verified commit" || fail "merge-when-green.yml must pass --match-head-commit"
+grep -q 'gh workflow run verify.yml' "$wf" && grep -q 'workflow_dispatch:' "$ROOT/.github/workflows/verify.yml" && pass "a merge re-runs verify on the base branch" || fail "merge-when-green must dispatch verify on the base branch after merging"
 grep -q '^name: verify$' "$ROOT/.github/workflows/verify.yml" && pass "verify workflow keeps the name merge-when-green waits on" || fail "verify.yml must stay named 'verify'"
 
 echo "== check-loops.sh (loop manifest) =="

@@ -1,46 +1,63 @@
 #!/usr/bin/env bash
 # Merge gate: decides whether one pull request may merge without the operator.
 #
-# Usage: scripts/merge-gate.sh <verified-head-sha> < pr.json
-#   pr.json is `gh pr view <n> --json number,state,isDraft,isCrossRepository,labels,files,changedFiles,headRefOid`.
+# Usage: scripts/merge-gate.sh <verified-head-sha> <base-branch> < pr.json
+#   pr.json is `gh pr view <n> --json state,isDraft,isCrossRepository,baseRefName,labels,files,changedFiles,headRefOid`.
 #
 # Prints MERGE or "HOLD: <reason>". Exit codes:
 #   0  merge   1  hold   2  usage or unreadable input
 #
-# The rule: a PR from this repository whose verify run passed on its current
-# head merges, unless it is a draft, carries a hold label, or touches the
-# files that decide what may merge and what agents may do (.github/ and
-# .claude/settings.json). Every input that cannot be read holds — a failed
-# read is never "nothing to object to".
+# The rule: a PR from this repository into the base branch, whose verify run
+# passed on its current head, merges — unless it is a draft, carries a hold
+# label, or touches the files that decide what merges or what runs in every
+# session (PROTECTED below). Input that does not have the expected shape
+# holds: a failed read is never "nothing to object to".
 set -uo pipefail
 
 SHA="${1:-}"
-[ -n "$SHA" ] || { echo "usage: merge-gate.sh <verified-head-sha> < pr.json" >&2; exit 2; }
+BASE="${2:-}"
+{ [ -n "$SHA" ] && [ -n "$BASE" ]; } || { echo "usage: merge-gate.sh <verified-head-sha> <base-branch> < pr.json" >&2; exit 2; }
 command -v jq >/dev/null 2>&1 || { echo "merge-gate.sh requires jq" >&2; exit 2; }
 PR=$(cat)
 printf '%s' "$PR" | jq -e 'type == "object"' >/dev/null 2>&1 || { echo "merge-gate: input is not a JSON object" >&2; exit 2; }
 
 hold() { echo "HOLD: $1"; exit 1; }
-field() { printf '%s' "$PR" | jq -r "$1" 2>/dev/null; }
+
+# Paths whose change waits for the operator: workflows and repo settings, the
+# gate itself, and what Claude Code loads into every session.
+PROTECTED='^(\.github/|\.claude/settings[^/]*\.json$|\.claude/hooks/|scripts/merge-gate\.sh$)'
+
+# One shape check up front, so no later read can fail silently into a pass.
+printf '%s' "$PR" | jq -e '
+  (.state | type == "string") and
+  (.isDraft | type == "boolean") and
+  (.isCrossRepository | type == "boolean") and
+  (.baseRefName | type == "string") and
+  (.headRefOid | type == "string") and
+  (.changedFiles | type == "number") and
+  (.labels | type == "array") and all(.labels[]; type == "object" and (.name | type == "string")) and
+  (.files | type == "array") and all(.files[]; type == "object" and (.path | type == "string"))
+' >/dev/null 2>&1 || hold "PR data unreadable or missing a field"
+
+field() { printf '%s' "$PR" | jq -r "$1"; }
 
 [ "$(field '.state')" = "OPEN" ] || hold "PR is not open"
 [ "$(field '.isCrossRepository')" = "false" ] || hold "PR does not come from this repository"
+[ "$(field '.baseRefName')" = "$BASE" ] || hold "PR does not target $BASE"
 [ "$(field '.isDraft')" = "false" ] || hold "PR is a draft"
 [ "$(field '.headRefOid')" = "$SHA" ] || hold "head moved since the verified run ($SHA)"
 
-labels=$(field '[.labels[]?.name] | join(" ")')
-for l in hold do-not-merge question: loop:hold; do
-  case " $labels " in *" $l "*) hold "label $l" ;; esac
-done
+while IFS= read -r l; do
+  case "$l" in hold|do-not-merge|question:|loop:hold) hold "label $l" ;; esac
+done < <(field '.labels[].name | ascii_downcase | gsub("^\\s+|\\s+$"; "")')
 
 count=$(field '.changedFiles')
-listed=$(field '.files | if type == "array" then length else "none" end')
-case "$count$listed" in *[!0-9]*|"") hold "changed-file list unreadable" ;; esac
+listed=$(field '.files | length')
 [ "$count" -gt 0 ] || hold "PR changes no files"
-[ "$count" = "$listed" ] || hold "changed-file list incomplete ($listed of $count listed)"
+[ "$count" = "$listed" ] || hold "changed-file list incomplete ($listed of $count listed; gh lists at most 100)"
 
-protected=$(field '[.files[].path | select(startswith(".github/") or . == ".claude/settings.json")] | join(" ")')
-[ -z "$protected" ] || hold "touches merge or permission files: $protected"
+protected=$(field '.files[].path' | grep -E "$PROTECTED" | tr '\n' ' ')
+[ -z "$protected" ] || hold "touches protected files: ${protected% }"
 
 echo MERGE
 exit 0

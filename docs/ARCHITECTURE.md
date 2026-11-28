@@ -22,11 +22,11 @@ scripts/
   check-loops.sh              loops.yaml schema check — 0 ok / 1 missing / 2 violation (verify.sh full + CI)
   check-ledger-aging.sh       nudges on Evidence-1 ledger candidates stale >= 30d (verify.sh full; its own fixtures run in CI via test-hooks.sh; always exits 0)
   generate-agents-md.sh       regenerates AGENTS.md from CLAUDE.md; --check is verify.sh full's drift gate — 0 ok / 1 missing source / 2 drift (#22)
-  merge-gate.sh               merge or hold one PR from its gh JSON: holds drafts, forks, hold labels, a moved head, an unreadable file list, and changes to .github/ or .claude/settings.json — 0 merge / 1 hold / 2 bad input
+  merge-gate.sh               merge or hold one PR from its gh JSON: holds drafts, forks, other base branches, hold labels, a moved head, malformed or truncated input, and changes to .github/, .claude/settings*.json, .claude/hooks/ or itself — 0 merge / 1 hold / 2 bad input
 .github/
   loops.yaml                  declarative loop manifest: the automations this repo EXPECTS (detect-only reconciliation)
-  workflows/verify.yml        CI: runs verify.sh full on every push/PR — the same entry point a developer runs
-  workflows/merge-when-green.yml after a passing verify run on a PR: merges it unless scripts/merge-gate.sh holds it
+  workflows/verify.yml        CI: runs verify.sh full on PRs, pushes to main, and on dispatch after each automatic merge — the same entry point a developer runs
+  workflows/merge-when-green.yml after a passing verify run on a same-repo PR: merges it unless scripts/merge-gate.sh holds it, then dispatches verify on main
   workflows/claude.yml        dispatch channel: @claude-mention-gated agent runs (inert until the CLAUDE_CODE_OAUTH_TOKEN secret exists)
   CODEOWNERS                  /.github/ and /scripts/ route to the operator
 ```

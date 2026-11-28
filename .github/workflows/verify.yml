@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+    # ready_for_review and unlabeled re-run it, so a PR leaving draft or
+    # losing its hold label reaches merge-when-green without a new push.
+    types: [opened, synchronize, reopened, ready_for_review, unlabeled]
+  # merge-when-green dispatches this on main after each merge it makes.
+  workflow_dispatch:
 
 permissions:
   contents: read

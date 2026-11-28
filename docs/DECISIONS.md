@@ -78,10 +78,20 @@ new entry that cites the superseded ID — never by editing history.
   operator asked for work to merge without approving each PR.
 - Decided by: operator (Vinylfigure), in session, 2026-11-28 ("so work can
   auto merge").
-- Decision: a PR from this repository merges when `verify` passes on its
-  current head. It waits for the operator when it is a draft, carries a
-  hold label, or changes `.github/` or `.claude/settings.json` — the files
-  that decide what merges and what agents may do. Accepted risk: a PR can
-  change `scripts/test-hooks.sh` and its own tests in the same diff, so the
-  suite is not tamper-proof against the PR it judges.
-- Supersedes: the merge boundary in docs/archive/MERGE-POLICY.md.
+- Decision: a PR from this repository into the default branch merges when
+  `verify` passes on its current head. It waits for the operator when it is
+  a draft, carries a hold label, changes more than 100 files, or touches a
+  protected path: `.github/`, `.claude/settings*.json`, `.claude/hooks/`,
+  or `scripts/merge-gate.sh`. Those are the workflows and repo settings, the
+  gate itself, and what Claude Code runs in every session. After each merge
+  the job dispatches `verify` on the default branch.
+- Accepted risks: (1) skills, agents, `CLAUDE.md` and the rest of
+  `scripts/` merge without review, including `scripts/test-hooks.sh`, so a
+  PR can weaken the tests it is judged by; the gate itself cannot be
+  weakened that way. (2) Two PRs that each passed alone can merge together
+  untested; the post-merge verify on the default branch shows that as a red
+  run rather than preventing it. (3) PRs already open when this landed are
+  judged by it on their next green run.
+- Supersedes: the merge boundary in docs/archive/MERGE-POLICY.md, which
+  covered all machinery under scripts, .github and .claude and also held a
+  PR whose branch was behind.

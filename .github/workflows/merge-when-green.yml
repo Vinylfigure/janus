@@ -1,11 +1,16 @@
 name: merge-when-green
 
 # A pull request merges itself once `verify` passes on its current head,
-# unless scripts/merge-gate.sh holds it (draft, hold label, a fork, or a
-# change to .github/ or .claude/settings.json — those wait for the operator).
+# unless scripts/merge-gate.sh holds it (draft, hold label, a fork, another
+# base branch, or a change to a protected path — those wait for the operator).
 #
 # workflow_run always executes the default branch's copy of this file and of
-# the gate script, so a pull request cannot loosen the check that judges it.
+# the gate script, and the gate script is itself a protected path, so a pull
+# request cannot loosen the check that judges it.
+#
+# A merge made with GITHUB_TOKEN starts no push workflow, so after merging
+# this job dispatches verify on the base branch: two PRs that each passed
+# alone are then tested together, and a red result is visible on main.
 
 on:
   workflow_run:
@@ -15,6 +20,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write   # dispatch verify on the base branch after a merge
 
 concurrency:
   group: merge-when-green-${{ github.event.workflow_run.head_branch }}
@@ -22,7 +28,10 @@ concurrency:
 
 jobs:
   merge:
-    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -33,17 +42,22 @@ jobs:
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          BASE: ${{ github.event.repository.default_branch }}
         run: |
-          pr=$(gh pr list --repo "$REPO" --head "$HEAD_BRANCH" --state open --json number --jq '.[0].number // empty')
-          if [ -z "$pr" ]; then
-            echo "no open PR for $HEAD_BRANCH"
+          prs=$(gh pr list --repo "$REPO" --head "$HEAD_BRANCH" --base "$BASE" --state open --json number,headRefOid \
+            | jq -r --arg sha "$HEAD_SHA" 'map(select(.headRefOid == $sha)) | map(.number) | join(" ")')
+          set -- $prs
+          if [ "$#" -ne 1 ]; then
+            echo "expected one open PR for $HEAD_BRANCH at $HEAD_SHA, found ${#}: nothing merged"
             exit 0
           fi
+          pr=$1
           gh pr view "$pr" --repo "$REPO" \
-            --json number,state,isDraft,isCrossRepository,labels,files,changedFiles,headRefOid > pr.json
-          if decision=$(./scripts/merge-gate.sh "$HEAD_SHA" < pr.json); then
+            --json state,isDraft,isCrossRepository,baseRefName,labels,files,changedFiles,headRefOid > pr.json
+          if decision=$(./scripts/merge-gate.sh "$HEAD_SHA" "$BASE" < pr.json); then
             gh pr merge "$pr" --repo "$REPO" --merge --match-head-commit "$HEAD_SHA"
             echo "merged #$pr at $HEAD_SHA" >> "$GITHUB_STEP_SUMMARY"
+            gh workflow run verify.yml --repo "$REPO" --ref "$BASE"
           else
             rc=$?
             echo "#$pr $decision" | tee -a "$GITHUB_STEP_SUMMARY"
