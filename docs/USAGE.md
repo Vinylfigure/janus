@@ -236,6 +236,13 @@ dashboard, weekly harvest) was removed on 2026-11-28 — its specs are under
   template has since retired (such as the old `ship` or `work-loop` skills)
   stay until you delete them, because nothing records that the child had them. Workflow files never sync — a workflow's
   own token cannot write them — so a change to one is copied by hand.
+  A child stamped before 2026-11-28 still runs the old fleet layer, so its
+  opt-in PR must also delete what Janus removed then (the merge engine,
+  attention and fleet scripts, weekly learning, their workflows, issue
+  forms and docs, and the `ship`, `plan-feature`, `worktree-parallel` and
+  `work-loop` skills). Its `seatbelt` check then fails by design, since the
+  PR removes that gate: merge the opt-in PR yourself. daemon-pocket-game#27
+  is the worked example.
 - Improving Janus itself is just feature work (see the dogfooding rules in
   [SELF-IMPROVEMENT.md](SELF-IMPROVEMENT.md#improving-janus-itself-dogfooding)),
   and `scripts/verify.sh full` keeps the hook plumbing honest in CI.
