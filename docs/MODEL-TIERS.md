@@ -65,7 +65,7 @@ A verifier on a cheap tier rubber-stamps, and a rubber-stamped green is worse
 than no green at all — it is a false green with a signature on it, which is
 the failure class this repo has already paid for (L-020).
 
-The gates are `verify-loop`, `plan-feature`, `evolve`, and the `verifier`
+The gates are `verify-loop`, `evolve`, and the `verifier`
 agent — plus any a descendant adds (an overlord-shaped child adds
 `goal-review` and `dispatch`, the one irreversible act in a conducting loop).
 `scripts/test-hooks.sh` asserts that none of them declares a `model:` line and
@@ -85,8 +85,8 @@ column deliberately, against this recorded default.
 
 | Tier | Model | Effort | Applies to |
 |---|---|---|---|
-| **Judgment** | *inherited* (never pinned — CI-asserted) | `xhigh` | `verify-loop`, `plan-feature`, `evolve`, the `verifier` agent |
-| **Working** | *inherited* (auto-select; previously pinned `claude-sonnet-5`, unpinned 2026-08-25) | `high` | `work-loop`, `reflect`, `ship`, `recalibrate`, `replicate`, `bootstrap`, `add-skill`, `decision-lock`, `worktree-parallel`, the `memory-curator` agent |
+| **Judgment** | *inherited* (never pinned — CI-asserted) | `xhigh` | `verify-loop`, `evolve`, the `verifier` agent |
+| **Working** | *inherited* (auto-select; previously pinned `claude-sonnet-5`, unpinned 2026-08-25) | `high` | `reflect`, `recalibrate`, `replicate`, `bootstrap`, `add-skill`, `decision-lock`, the `memory-curator` agent |
 | **Mechanical** | per `Agent` call (e.g. `claude-haiku-4-5`) | `low` | ad-hoc subagents with a named, bounded input — single-file reads, extraction. No skill declares this tier. |
 
 `memory-curator` stays working tier because it *proposes* and `/evolve`

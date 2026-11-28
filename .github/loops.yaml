@@ -9,8 +9,7 @@
 #
 # Reconciliation is DETECT-ONLY: nothing reads this file to create or delete
 # automations. `scripts/check-loops.sh` validates the schema (verify.sh full
-# + CI fixtures), and the fleet-status dashboard flags `enabled: false`
-# entries as "declared, not armed". Flipping an entry to `enabled: false` in
+# + CI fixtures). Flipping an entry to `enabled: false` in
 # a PR is the declarative kill switch: the operator pauses the platform
 # routine and the manifest records that intent in the same review.
 #
@@ -27,52 +26,12 @@
 #   notes         free text: arming issue, veto path, cadence rationale
 
 loops:
-  - name: work-loop
-    schedule: "17 */6 * * *"
-    driver: github-action
-    workflow: work-loop.yml
-    enabled: false
-    armed_by: ""
-    allowed_tools: ["Read", "Glob", "Grep", "Edit", "Write", "Bash(./scripts/verify.sh:*)", "Bash(scripts/verify.sh:*)", "Bash(bash scripts/verify.sh:*)", "Bash(./scripts/test-hooks.sh:*)", "Bash(scripts/test-hooks.sh:*)", "Bash(bash scripts/test-hooks.sh:*)", "Bash(./scripts/check-loops.sh:*)", "Bash(scripts/check-loops.sh:*)", "Bash(./scripts/check-ready.sh:*)", "Bash(scripts/check-ready.sh:*)", "Bash(./scripts/check-record.sh:*)", "Bash(scripts/check-record.sh:*)", "Bash(./scripts/check-ask.sh:*)", "Bash(scripts/check-ask.sh:*)", "Bash(./scripts/request-human-check.sh:*)", "Bash(scripts/request-human-check.sh:*)", "Bash(./scripts/generate-agents-md.sh:*)", "Bash(scripts/generate-agents-md.sh:*)", "Bash(./scripts/check-ledger-aging.sh:*)", "Bash(scripts/check-ledger-aging.sh:*)", "Bash(bash -n:*)", "Bash(git status:*)", "Bash(git diff:*)", "Bash(git add:*)", "Bash(git checkout:*)", "Bash(git branch:*)", "Bash(git commit:*)", "Bash(git push:*)", "Bash(git log:*)", "Bash(gh pr:*)", "Bash(gh issue:*)", "Bash(gh issue close:*)"]
-    owner: Vinylfigure
-    notes: "backlog consumer — one ready task: issue per firing, PR delivery, proposals only when idle; arming tracked in issue #23. Operator ruling 2026-08-25: the template does not run its own loops (loops are declared here and armed in stamped children); the template's backlog is operator-only by nature — improvement flows through operator sessions, dispatch, and the harvest pass (#38). 2026-09-14: driver moved from the claude.ai trigger (trig_01AW29SzxbUySGqfKNkh23G1, retired) to work-loop.yml, which carries workflow_dispatch only — arming is one PR adding the cron under on: (overlord DL-2026-09-14-routines-in-repo)"
-
   - name: maintenance
     schedule: "47 9 * * 1"
     driver: routine
     skill: recalibrate
     enabled: false
     armed_by: ""
-    allowed_tools: ["Read", "Glob", "Grep", "Edit", "Write", "Bash(./scripts/verify.sh:*)", "Bash(scripts/verify.sh:*)", "Bash(bash scripts/verify.sh:*)", "Bash(./scripts/test-hooks.sh:*)", "Bash(scripts/test-hooks.sh:*)", "Bash(bash scripts/test-hooks.sh:*)", "Bash(./scripts/check-loops.sh:*)", "Bash(scripts/check-loops.sh:*)", "Bash(./scripts/check-ready.sh:*)", "Bash(scripts/check-ready.sh:*)", "Bash(./scripts/check-record.sh:*)", "Bash(scripts/check-record.sh:*)", "Bash(./scripts/check-ask.sh:*)", "Bash(scripts/check-ask.sh:*)", "Bash(./scripts/request-human-check.sh:*)", "Bash(scripts/request-human-check.sh:*)", "Bash(./scripts/generate-agents-md.sh:*)", "Bash(scripts/generate-agents-md.sh:*)", "Bash(./scripts/check-ledger-aging.sh:*)", "Bash(scripts/check-ledger-aging.sh:*)", "Bash(bash -n:*)", "Bash(git status:*)", "Bash(git diff:*)", "Bash(git add:*)", "Bash(git checkout:*)", "Bash(git branch:*)", "Bash(git commit:*)", "Bash(git push:*)", "Bash(git log:*)", "Bash(gh pr:*)", "Bash(gh issue:*)", "Bash(gh issue close:*)"]
+    allowed_tools: ["Read", "Glob", "Grep", "Edit", "Write", "Bash(./scripts/verify.sh:*)", "Bash(scripts/verify.sh:*)", "Bash(bash scripts/verify.sh:*)", "Bash(git status:*)", "Bash(git diff:*)", "Bash(git add:*)", "Bash(git checkout:*)", "Bash(git branch:*)", "Bash(git commit:*)", "Bash(git push:*)", "Bash(git log:*)", "Bash(gh pr:*)", "Bash(gh issue:*)", "Skill(recalibrate)", "Skill(evolve)"]
     owner: Vinylfigure
-    notes: "weekly heartbeat — /recalibrate, then /evolve when the ledger is ripe, both delivering by PR; arming tracked in issue #23"
-
-  - name: fleet-status
-    schedule: "17 */6 * * *"
-    driver: github-action
-    workflow: fleet-status.yml
-    enabled: true
-    armed_by: "committed workflow — merging fleet-status.yml is the arming"
-    allowed_tools: []
-    owner: Vinylfigure
-    notes: "dashboard + aging ladder + branch-without-PR detector; detect-only reconciliation of this manifest"
-
-  - name: weekly-learning
-    schedule: "47 9 * * 1"
-    driver: github-action
-    workflow: weekly-learning.yml
-    enabled: true
-    armed_by: "merging weekly-learning.yml installs the Monday 09:47 UTC schedule"
-    allowed_tools: []
-    owner: Vinylfigure
-    notes: "Separate child-ledger harvest and one bounded implementation task; ordinary work-loop remains paused. FLEET_TOKEN must read configured children and write Janus runtime/tasks as a User. Missing access is failed/partial coverage, never healthy empty."
-
-  - name: auto-merge
-    schedule: "29 */6 * * *"
-    driver: github-action
-    workflow: auto-merge.yml
-    enabled: true
-    armed_by: "merging the versioned repo-scoped shared policy arm"
-    allowed_tools: []
-    owner: Vinylfigure
-    notes: "Merge only current verified ordinary changes or exactly authorized protected effects; no dispatch and no human verdicts."
+    notes: "weekly heartbeat — /recalibrate, then /evolve when the ledger is ripe, both delivering by PR. Unarmed: /recalibrate has never completed a full run here. The work-loop, fleet-status, weekly-learning and auto-merge loops were removed with the fleet layer on 2026-11-28."

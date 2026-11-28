@@ -10,8 +10,8 @@ thread holds the session transcript, and the transcript is the raw material.
 The same constraint bounds scheduling: a scheduled or fresh session invoked
 as a reflect-sweep may run ONLY the signals and ledger passes — the
 transcript and prediction passes die with the session that did the work,
-which is why the work-loop runs /reflect in-session before ending when
-signals exist rather than deferring to any interval.
+so an unattended run reflects in-session before ending when signals exist
+rather than deferring to any interval.
 
 ## Hold in mind
 

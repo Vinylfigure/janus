@@ -35,18 +35,6 @@ weeks after `claude --worktree` made it the fallback rather than the path.
    If a source is unreachable, record nothing for the claims it covers — a failed fetch is "no data", never a confirmation.
 4. Diff and classify each claim: **confirmed** (still current), **drifted** (a primary source contradicts or supersedes it — cite where), or **newly-available** (a capability the scaffold predates and could use). For a native limit, check whether the number is a target or a failure threshold before treating it as a budget.
 5. For each drift or new capability, append a candidate entry to `.claude/memory/LEARNINGS.md` per its format spec: `Evidence: 1`, verbatim quote and source URL in the Trigger. If an equivalent entry exists, bump its Evidence instead.
-6. Harvest child ledgers (reverse heredity — DL-001, janus#38, L-044). For
-   every reachable child-repo ledger — a sibling checkout's
-   `.claude/memory/LEARNINGS.md`, a worktree, or a copy fetched read-only
-   this run — run `scripts/harvest-ledgers.sh <own-ledger> <child-ledger>...`.
-   It surfaces portable, non-retired child entries whose title this ledger
-   lacks; judge each hit like any drift finding: worth adopting → append a
-   candidate entry citing the child repo + entry id in the Trigger (that
-   citation is what lets a sibling incident count as an Evidence unit under
-   L-044, without conflating it with this repo's own observations); an
-   equivalent entry already here → bump its Evidence with the child citation.
-   No reachable child ledger is a normal outcome for a fresh clone — say so
-   in the summary rather than skipping silently. The overlord survey's
    memory-health column stays what it is: a downstream view, not this step.
 
 7. Append every source you actually read to `.claude/memory/sources-seen.md`, one row each, with its conclusion.

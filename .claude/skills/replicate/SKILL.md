@@ -24,12 +24,13 @@ repository has learned that is true anywhere — heredity, not just copying.
    - **GitHub path** (preferred): `gh repo create <name> --template <owner>/<template-repo> --<visibility> --clone`
    - **Local fallback**: `git clone --depth 1 <template> <name> && rm -rf <name>/.git && git -C <name> init -b main`
 3. Apply heredity, in the child:
-   - From the parent's CLAUDE.md `janus:rules` block, present each rule whose ledger entry is `Scope: portable` and copy it into the child's rules block only on the user's explicit yes (keep the `(L-NNN)` citations). A declined rule is not lost — its ledger entry still crosses as `inherited` below.
-   - From the parent's `LEARNINGS.md`, copy every `Scope: portable` entry (any Status except `retired`) into the child's ledger, re-marking each `Status: inherited`.
+   - From the parent's CLAUDE.md `janus:rules` block, present each rule whose ledger entry is `Scope: portable` and copy it into the child's rules block only on the user's explicit yes (keep the `(L-NNN)` citations). A declined rule is not lost — its promoted ledger entry still crosses as `inherited` below.
+   - From the parent's `LEARNINGS.md`, copy every `Scope: portable` entry whose Status is `promoted:*` into the child's ledger, re-marking each `Status: inherited`. Candidates and retired entries stay behind — a child does not start with lessons the parent has not accepted.
    - Copy nothing project-scoped. When in doubt, leave it behind — heredity is selective.
    - Leave `.claude/memory/recalibrated-at` absent in the child: the stamp certifies a completed `/recalibrate` run, and a provisioning stamp is a false green (L-020) — absence makes the staleness nudge fire honestly once the child bootstraps.
    - Truncate the child's `.claude/memory/sources-seen.md` to its header and marker. A fresh repo has verified nothing; inheriting the parent's watermark would make it skip sources it has never read.
-   - Reset the child's `.github/` machinery so it is born with declared loops, never inherited arming: in `loops.yaml`, set every entry `enabled: false` and clear `armed_by` (the declaration crosses; the arming is re-earned at the child's `/bootstrap`, L-048); keep the issue forms and workflows as-is; rewrite `CODEOWNERS` to the child's owner.
+   - Reset the child's `.github/` machinery so it is born with declared loops, never inherited arming: in `loops.yaml`, set every entry `enabled: false` and clear `armed_by` (the declaration crosses; the arming is re-earned at the child's `/bootstrap`, L-048); keep the workflows as-is; rewrite `CODEOWNERS` to the child's owner.
+   - Delete the child's `docs/archive/` — dated reports and retired specs describe the template's history, not the child.
 4. Rewrite identity in the child: CLAUDE.md title + facts block (project name, purpose, `Stack: NOT BOOTSTRAPPED — run /bootstrap`), README title and first paragraph.
 5. Commit in the child: `chore: replicate from janus template (N learnings inherited)`.
 6. Hand off: tell the user to open a session in the child and run `/bootstrap`, and list what was inherited.
@@ -42,7 +43,7 @@ a ledger carrying the parent's `promoted:*` and retired statuses, a non-empty
 template" button produces exactly this — it copies files and runs none of the
 transforms above, leaving the memory loop wired but dead (L-039). On
 `retrofit`, apply steps 3–5 in place instead of creating anything: re-mark
-parent-authored entries `Status: inherited` (retired entries stay retired),
+parent-authored promoted entries `Status: inherited` (retired entries stay retired; parent-authored candidates are marked `retired` with the reason "not inherited"),
 run the rules-block review gate from step 3, truncate `sources-seen.md`,
 delete any `recalibrated-at` the copy carried, rewrite identity, and commit
 `chore: retrofit heredity from janus template (L-039)`.

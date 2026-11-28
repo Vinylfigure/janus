@@ -30,9 +30,8 @@ prerequisite.
 4. **State your first goal in plain words.** Tell Claude what you want to
    build — and say how experienced you are with the domain while you're at
    it; fuzzy requirements are its cue to interview you rather than assume.
-   For anything non-trivial it will propose the plan-first flow
-   (`/plan-feature`): explore, plan with explicit "done means" and unknowns,
-   sign-off, build, verify. The Stop hook closes the day by asking for
+   For anything non-trivial it will propose plan mode: explore, plan with
+   explicit "done means" and unknowns, sign-off, build, verify. The Stop hook closes the day by asking for
    `/reflect` if the session logged lessons.
 
 ## How the scaffold drives
@@ -44,31 +43,27 @@ goal. What fires when:
 | Skill | Claude reaches for it when… | Nudged by | Confirms before |
 |---|---|---|---|
 | `/bootstrap` | the facts block says NOT BOOTSTRAPPED | session-start line | — |
-| `/plan-feature` | a non-trivial change is requested | — | plan sign-off |
 | `/verify-loop` | any "done" claim is near | per-edit hook runs the quick check anyway | — |
 | `/reflect` | a correction happened or the session ends | **Stop hook blocks once** when signals exist · leftover signals resurface at session start | — |
 | `/evolve` | between tasks with ripe learnings | session-start ripe count · heartbeat | **CLAUDE.md edits** (headless: PR) |
 | `/recalibrate` | the status says recalibration is stale, or a documented practice misbehaves | session-start stale line · heartbeat | — (writes candidates + stamp only) |
-| `/ship` | a verified change is ready to leave the machine | — | **branch + remote** before first push (headless: PR only) |
-| `/worktree-parallel` | work splits into independent tracks | — | **track table** before any worktree |
 | `/replicate` | you want a new project from this scaffold | — | **name/visibility/path** before creation |
 | `/add-skill` | a procedure got repeated or explained twice | `/evolve` promotes procedure-shaped lessons | — (retire before adding) |
 | `/decision-lock` | a discussion resolves a product/design question ("lock this") | — | — (append-only to docs/DECISIONS.md; amendments cite the superseded ID) |
-| `/work-loop` | a scheduled firing (or the user) says to work the backlog | the routine declared in `.github/loops.yaml` (armed at `/bootstrap`) | — (one ready `task:` per firing, PR delivery; idle firings only propose) |
 
 **The modality ladder** — Claude proposes the level that fits the observable
 shape of the work, and escalation is always proposed, never silent:
 
 - answerable in this session → just do it inline (inner loop has your back)
-- multi-file or risky → plan mode / `/plan-feature`
-- genuinely independent tracks → `/worktree-parallel` sessions
+- multi-file or risky → plan mode
+- genuinely independent tracks → separate worktree sessions (`claude --worktree`, or `/batch`)
 - long-running and pollable (CI, a flaky migration) → a `/loop` or `/goal` loop
 - calendar cadence, no session open → the heartbeat routine (below)
 
 ## The daily rhythm
 
-- **Non-trivial work starts in plan mode** (Shift+Tab twice) or with
-  `/plan-feature`. Trivial one-file changes: just ask; the inner loop has
+- **Non-trivial work starts in plan mode** (Shift+Tab twice, or `/plan`).
+  Trivial one-file changes: just ask; the inner loop has
   your back.
 - **Let the inner loop work.** After every edit, the PostToolUse hook runs the
   quick check and feeds failures straight back to Claude. You don't need to
@@ -80,8 +75,10 @@ shape of the work, and escalation is always proposed, never silent:
   (iterates to green against a runnable check, max 5 rounds) or the
   `verifier` agent (adversarial: runs the suite *plus* probes the change
   directly, and only passes on pasted evidence).
-- **Ship when ready**: `/ship` verifies, commits, confirms branch and remote,
-  pushes, opens the PR, and babysits CI and reviews until merged.
+- **Ship when ready**: in a local terminal, Claude Code's built-in `/ship`
+  pushes, opens the PR, and works review feedback and failing checks. It is
+  not available in cloud sessions; there, ask Claude to commit, push and open
+  the PR, and have it watch the PR.
 
 ## Session rituals (the self-learning loop)
 
@@ -144,46 +141,21 @@ works:
 > Run /recalibrate. If the ledger then reports entries at Evidence >= 2, run
 > /evolve. Deliver every change as a PR — never commit to the default branch.
 
-The heartbeat's sibling is the **work-loop routine** — the consumer of the
-`task:` backlog that descope capture fills. Same one-time setup ("schedule a
-daily work-loop routine"), prompt:
-
-> Run /work-loop: consume exactly one ready `task:` issue and deliver it by
-> PR, or if none is ready, file at most two proposal `task:` issues from an
-> idle evaluation. Never execute a proposal in the firing that created it.
-
 `/bootstrap` records the loop decision as its closing step, so every child
 leaves session zero with the loops declared rather than remembered.
 
 **Every expected automation is declared in `.github/loops.yaml`** — the git
 source of truth the platform's routine state is compared against.
 Reconciliation is detect-only: `scripts/check-loops.sh` enforces the schema
-(in `verify.sh full` and CI), and the dashboard flags `enabled: false`
-entries as "declared, not armed". Arming a routine and flipping its entry to
+(in `verify.sh full` and CI). Arming a routine and flipping its entry to
 `enabled: true` + `armed_by` happen in the same session (L-048); flipping it
-back in a PR is the declarative kill switch. The protocol label vocabulary
-itself lives in git too, as issue forms under `.github/ISSUE_TEMPLATE/` —
-a Task requires its done-means, a Question requires the options considered
-plus a recommended choice, and an Inbox item is a thought, not a spec. Every
-form applies the `janus:v1` label; the full contract — types, states, the
-consumption gate, and the canonical human-action comments — is
-`docs/ATTENTION.md` (the Janus Human Attention Protocol, version 1).
-
-**The Status dashboard** is one GitHub issue (titled "Status dashboard",
-labeled `dashboard`) that `.github/workflows/fleet-status.yml` regenerates
-*in place* every six hours: open PRs with check state, `question:` issues
-blocked on you (the aging ladder adds `aging` after 3 quiet days and
-`overdue` after 7 — your reply clears both; nothing is ever auto-closed),
-deliveries awaiting your check (`human-check:`), the `task:` backlog with its
-"Consumable now" gate line, the inbox count, the loop manifest's
-armed/declared state, and red
-findings — a `claude/*` branch older than a day with no PR (L-047) or a
-broken manifest fails the run visibly. Comments and checkboxes there are
-your control surface.
+back in a PR is the declarative kill switch. A scheduled run that calls a
+skill declaring `allowed-tools` or hooks needs `Skill(<name>)` in
+`permissions.allow`, or the run stops to ask.
 
 Two design points make this safe:
 
-- **Headless gates degrade to PRs.** `/evolve` and `/ship` never touch the
+- **Headless gates degrade to PRs.** `/evolve` never touches the
   default branch without a user; the PR review *is* the confirmation.
 - **Loops trigger; skills encode quality** (the official loops guidance).
   The heartbeat only decides *when* — what "verified" and "promotable" mean
@@ -191,56 +163,34 @@ Two design points make this safe:
 
 ## Scaling up
 
-- **Parallel workstreams**: `/worktree-parallel` splits a task into
-  independent tracks and launches each with native worktrees:
-  `claude --worktree <name>` (add `--tmux` for its own tmux session).
-  Run 3–5 sessions, **one task per session** — never multiplex tracks in one
-  conversation. Number your terminal tabs, enable system notifications, and
-  use `claude agents` from the root directory as the fleet view. Every
-  worktree carries the full scaffold (`.claude/` is in-tree). Merge only
-  tracks that verified green; reconcile ledger IDs at merge time (the skill
-  covers this); clean worktrees after.
-- **Delegate to subagents by habit**: a native exploration subagent to scout
-  before you plan, `verifier` before you believe "done", `memory-curator`
-  inside `/evolve`. Delegation keeps the main thread's context clean for
-  actual decisions.
+- **Parallel workstreams**: launch each independent track in its own native
+  worktree with `claude --worktree <name>`, or let `/batch` split and fan the
+  work out. **One task per session** — never multiplex tracks in one
+  conversation. Every worktree carries the full scaffold (`.claude/` is
+  in-tree). Merge only tracks that verified green.
+- **Use a fresh reviewer, not a habit of delegating**: run `verifier` before
+  you believe "done" and `memory-curator` inside `/evolve` — a fresh context
+  judges better than self-review. Handing ordinary work to a subagent does
+  not improve the answer and costs tokens.
 - **New procedures become skills**: when you catch yourself giving the same
   multi-step instructions twice, Claude should propose `/add-skill` — paying
   for it by retiring something. Rules go to CLAUDE.md; procedures become skills.
 
-## Conducting a portfolio (multiple repos)
+## Many repos
 
-When several work streams each live in their own repo, the shape is a
-pyramid: you talk to one **conductor**, and it dispatches goals
-down to each stream's repo, where that repo's own scaffold decides plan
-mode, worktrees, and subagents. Two rules keep this honest:
-
-- **The conductor is a replicated child, not a modified template.** Stamp it
-  with `/replicate` and bootstrap orchestration as its stack: a goals/status
-  registry file, a dispatch skill (goal → GitHub issue mentioning the coding
-  agent in the target repo, or a cloud trigger into that repo's
-  environment), a status skill (cross-repo rollup via the GitHub tools), and
-  a goal-review loop run by a weekly routine that proposes — never sends —
-  new dispatches via PR.
-- **Children answer only by PR.** The conductor subscribes to each child's
-  PR activity; it never pushes to a child directly.
-- **Children ship dispatch-ready.** The template carries an @claude-gated
-  workflow (subscription auth); at onboarding, add the shared
-  `CLAUDE_CODE_OAUTH_TOKEN` secret (generated once with `claude setup-token`)
-  to the child repo and it can receive work orders.
-
-Disciplines that make it survive scale: dispatch only into repos that have
-bootstrapped and verified green (an unverifiable stream produces
-unreviewable work); cap concurrent open work orders at 3–5 and leave the
-rest event-driven; stagger child heartbeats; and move a lesson between
-siblings only as a candidate ledger entry with your explicit yes — the same
-review gate `/replicate` applies at birth.
+The template ships no orchestrator. Each repo carries this scaffold and its
+own ledger; cross-repo upkeep uses the platform's scheduled tasks. The
+fleet layer that used to live here (attention protocol, merge engine,
+dashboard, weekly harvest) was removed on 2026-11-28 — its specs are under
+`docs/archive/`. Children still ship the @claude-gated workflow
+(`.github/workflows/claude.yml`), inert until the repo has a
+`CLAUDE_CODE_OAUTH_TOKEN` secret.
 
 ## Replication and lineage
 
 - `/replicate <name>` stamps a child repo (GitHub template path or local
-  fallback), copies portable rules and ledger entries in as
-  `Status: inherited`, rewrites identity, leaves the child's recalibration
+  fallback), copies the parent's promoted portable ledger entries in as
+  `Status: inherited` (candidates stay behind), rewrites identity, leaves the child's recalibration
   clock unset (the staleness nudge fires honestly once the child bootstraps),
   and hands off to the child's `/bootstrap`. `/replicate retrofit` applies the
   same transforms in place to a copy that skipped them.
@@ -252,10 +202,9 @@ review gate `/replicate` applies at birth.
   gate against inheriting a bad (or poisoned) rule unreviewed.
 - Children do **not** auto-update from the template. To backport a template
   improvement into an existing child, cherry-pick the commit.
-- Improving Janus itself is just feature work — the template runs its own
-  loops (see the dogfooding rules in
+- Improving Janus itself is just feature work (see the dogfooding rules in
   [SELF-IMPROVEMENT.md](SELF-IMPROVEMENT.md#improving-janus-itself-dogfooding)),
-  and `scripts/test-hooks.sh` keeps the hook plumbing honest in CI.
+  and `scripts/verify.sh full` keeps the hook plumbing honest in CI.
 
 ## Troubleshooting
 

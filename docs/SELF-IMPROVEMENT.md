@@ -62,8 +62,10 @@ lands on the highest rung that can actually hold it (L-040):
   side-effect skill: no invocation lock, an in-body gate immediately before
   the irreversible action, degrading to PR-delivery when no user is present.
 
-**5. Inheritance.** `/replicate` copies `Scope: portable` entries (and their
-promoted rules) into child repositories, re-marked `Status: inherited`.
+**5. Inheritance.** `/replicate` copies promoted `Scope: portable` entries
+(and their rules) into child repositories, re-marked `Status: inherited`;
+unpromoted candidates stay behind, so a child never starts with lessons the
+parent itself has not accepted.
 Children re-earn promotion with their own evidence; promoted rules are the
 one exception — they land active in the child's CLAUDE.md, so each needs the
 user's explicit yes at replicate time. The generation boundary is a review
@@ -79,7 +81,7 @@ history, which is what makes the ledger a genome rather than a notebook.
   a wrongly-portable entry pollutes every descendant.
 - Never delete; mark. History is data.
 - New IDs are date+slug (`L-<YYYYMMDD>-<two-word-slug>`, L-058) — collision-proof, so parallel sessions never reconcile IDs at
-  merge time (see the worktree-parallel skill).
+  merge time.
 
 ## Improving Janus itself (dogfooding)
 
