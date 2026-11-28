@@ -83,7 +83,7 @@ new entry that cites the superseded ID — never by editing history.
   a draft, carries a hold label, changes more than 100 files, or touches a
   protected path: `.github/`, `.claude/settings*.json`, `.claude/hooks/`,
   or `scripts/merge-gate.sh`. Those are the workflows and repo settings, the
-  gate itself, and what Claude Code runs in every session. After each merge
+  gate itself, and Claude Code's settings and hooks. After each merge
   the job dispatches `verify` on the default branch.
 - Accepted risks: (1) skills, agents, `CLAUDE.md` and the rest of
   `scripts/` merge without review, including `scripts/test-hooks.sh`, so a

@@ -257,14 +257,14 @@ check_hold "head moved" "$OKPR" "head moved" "def"
 for l in hold do-not-merge question: loop:hold Hold " HOLD "; do
   check_hold "label '$l'" "$(printf '%s' "$OKPR" | jq -c --arg l "$l" '.labels=[{"name":$l}]')" "label"
 done
-for f in .github/workflows/verify.yml .github/CODEOWNERS .claude/settings.json .claude/settings.local.json .claude/hooks/session-start.sh scripts/merge-gate.sh; do
+for f in .github/workflows/verify.yml .github/CODEOWNERS .claude/settings.json .claude/settings.local.json .claude/hooks/session-start.sh scripts/merge-gate.sh .Claude/settings.json .GITHUB/x.yml; do
   check_hold "change to $f" "$(printf '%s' "$OKPR" | jq -c --arg f "$f" '.files+=[{"path":$f}] | .changedFiles=4')" "$f"
 done
 check_hold "truncated file list" "$(withj '.changedFiles=150')" "incomplete"
 check_hold "no files" "$(withj '.files=[] | .changedFiles=0')" "no files"
 # Malformed shapes must hold, never read as "nothing to object to".
 for bad in 'del(.files)' '.files=null' '.files+=[{"path":null}]' '.files=[".github/x"]' '.files+=[{"path":7}]' \
-           'del(.labels)' '.labels=null' '.labels=["hold"]' '.labels={"hold":1}' 'del(.state)' '.changedFiles="3"' 'del(.baseRefName)'; do
+           'del(.labels)' '.labels=null' '.labels=["hold"]' '.labels={"hold":1}' 'del(.state)' '.changedFiles="3"' '.changedFiles=2.5' 'del(.baseRefName)'; do
   check_hold "malformed: $bad" "$(withj "$bad")" "unreadable"
 done
 out=$(printf 'not json' | "$ROOT/scripts/merge-gate.sh" abc main 2>/dev/null); rc=$?
