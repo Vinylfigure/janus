@@ -12,7 +12,7 @@ AGENTS.md                     generated mirror of CLAUDE.md for the agents.md co
 .claude/
   settings.json               hook wiring + safe-command permissions
   hooks/                      4 shell hooks (protocol below)
-  skills/                     12 skills — load on demand (progressive disclosure)
+  skills/                     8 skills — load on demand (progressive disclosure)
   agents/                     2 subagents — run in their own context windows
   memory/LEARNINGS.md         append-only learnings ledger (git-tracked)
   memory/sources-seen.md      committed watermark of what /recalibrate has read
@@ -22,27 +22,10 @@ scripts/
   check-loops.sh              loops.yaml schema check — 0 ok / 1 missing / 2 violation (verify.sh full + CI)
   check-ledger-aging.sh       nudges on Evidence-1 ledger candidates stale >= 30d (verify.sh full; its own fixtures run in CI via test-hooks.sh; always exits 0)
   generate-agents-md.sh       regenerates AGENTS.md from CLAUDE.md; --check is verify.sh full's drift gate — 0 ok / 1 missing source / 2 drift (#22)
-  check-ready.sh              the consumption gate, executable: gating labels + `working` + done-means, fixtured (#42 / L-057) — 0 ready / 1 blocked / 64 usage
-  ready-sweep.sh              the work-loop's step-1 ready sweep, mechanical half only: prints one `<number><TAB><title>` line per open task: issue the record alone proves ready (title, labels, done-means, blocked-on-open-question, no PR already delivering it); the tool-grant judgment stays with the model (.claude/skills/work-loop/SKILL.md) — exit 0 empty-or-populated / 2 the GitHub read itself failed
-  check-record.sh             In plain words at filing, executable: rejects a task:/question: body whose plain LINE 1 breaks the one cap every record shares — over card-grammar.json's headlineChars, over its headlineWords, more than one sentence, a question not ending in '?' — or which carries backticks or matches the jargon deny-list, and a question: without Options, fixtured in test-hooks.sh (verify.sh full's only exercise of it — never scans live issues) — 0 compliant / 1 not compliant / 64 usage
-  human-response.py          typed writing-request reader and validator; no mutation or execution grant
-  card-grammar.json           the fleet's ONE file of caps — one cap for every record's plain line 1 (80 characters, 12 words, one sentence) plus the recorded ask's own caps and the six fixed verbs. check-record.sh and check-ask.sh READ it rather than carrying the numbers; overlord's check-goal/check-intent read their vendored copy and overlord-ui's renderer imports it, so the number a filer is held to and the number a card clips at are one number (docs/ATTENTION.md)
-  vendor-grammar.sh           the named vendoring mechanism, executable: copies card-grammar.json, deny-list.json, check-record.sh, check-ask.sh, human-response.py and the shared request/ask fixtures into a consumer checkout and rewrites its scripts/vendored-from-janus.sums. Opens no PR and commits nothing — the consumer's own session reviews the diff and runs its suite; fixtured in test-hooks.sh — 0 vendored / 1 copy failed / 64 usage
-  check-ask.sh                the recorded ask, executable: parses a janus:ask:v1 comment body and rejects one whose Ask leaves the fixed verb set or runs long, whose facts hedge or make the artifact the subject, or which names an identifier, path, script, permission key, or one of the machine's own nouns (every word from deny-list.json) — the gate /ship and /work-loop run BEFORE posting, fixtured in test-hooks.sh — 0 parses / 1 not an ask / 64 usage
-  deny-list.json              the fleet's ONE vocabulary list — identifiers (regexes), machine words, hedges, artifact subjects; check-ask.sh reads this file rather than carrying the words, and overlord + overlord-ui vendor it by content and test equality against it (docs/ATTENTION.md)
-  fixtures/                   the four shipped ask samples (one passing, three failing) — the wording rules as files, so a stamped child inherits the examples with the rule
-  request-human-check.sh      validates the current review request and delivered revision before recording a receipt and applying human-check; dry-run by default
-  check-machinery-gate.sh     the seatbelt's rule engine, called by .github/workflows/gate-integrity.yml — blocks a workflow edit, a removed test-hooks.sh assertion, or a deleted fixture/hook unless the PR carries `machinery-change`; additive fixture changes pass (0 clean / 1 blocked)
-  fleet-status.sh             dashboard + aging engine behind fleet-status.yml (--dry-run is fixture-smoked)
-  auto-merge.sh               the merge arm's engine body (docs/MERGE-POLICY.md pins its sha) under this repo's janus:merge-config block; run by workflows/auto-merge.yml
-  ready-drafts.sh             the ready step, run just before the engine in the same firing: a draft the engine would merge — eligible head (read from auto-merge.sh's own config block), green, MERGEABLE, base is the default branch, quiet for READY_QUIET_HOURS, no gating label, no recorded ask or hold comment — is marked ready for review; every other draft is a reported skip. Drafts open first by design (L-097); this is the exit. Fixtured in test-hooks.sh with a stubbed gh
 .github/
   loops.yaml                  declarative loop manifest: the automations this repo EXPECTS (detect-only reconciliation)
   workflows/verify.yml        CI: runs verify.sh full on every push/PR — the same entry point a developer runs
-  workflows/fleet-status.yml  6-hourly: regenerates the Status dashboard issue, ages operator-blocked items
-  workflows/gate-integrity.yml PR seatbelt: machinery paths require the operator's machinery-change label
   workflows/claude.yml        dispatch channel: @claude-mention-gated agent runs (inert until the CLAUDE_CODE_OAUTH_TOKEN secret exists)
-  ISSUE_TEMPLATE/             task:/question:/inbox: issue forms — the protocol label vocabulary (docs/ATTENTION.md), in git
   CODEOWNERS                  /.github/ and /scripts/ route to the operator
 ```
 
@@ -168,14 +151,6 @@ across machines or cloud environments". So the headless heartbeat, cloud
 sessions, and a teammate's clone all start with it empty — anything the
 automation depends on has to live in the git-tracked tiers above it.
 
-The genome tier also flows backward (reverse heredity — DL-001, L-044):
-`/recalibrate`'s harvest step runs `scripts/harvest-ledgers.sh` over reachable
-child-repo ledgers, surfacing portable entries this ledger lacks as harvest
-candidates; the skill judges each hit and cites the child repo + entry id in
-the Trigger, so a sibling incident counts as an Evidence unit without
-conflating provenance. Children out-learning the template is the expected
-steady state — the harvest is how the template keeps up.
-
 Capture is ambient (auto memory notes things as work happens, zero
 ceremony), consolidation is deliberate (`/reflect` harvests shareable
 repo-truths from auto memory and the session into evidence-gated ledger
@@ -213,12 +188,12 @@ retired in favour of "retire before adding", because it never once bound.
 
 | Practice | Where it lives in Janus |
 |---|---|
-| Plan mode before code | `/plan-feature` (and prime directive #1) |
-| Ship as a loop — babysit CI and reviews to merged | `/ship`, plus `.github/workflows/verify.yml` running `scripts/test-hooks.sh` as the remote closed loop |
+| Plan mode before code | Native plan mode (prime directive #1) — the `/plan-feature` skill was retired 2026-11-28 as a duplicate |
+| Ship as a loop — babysit CI and reviews to merged | Native `/ship` where the CLI has it (a project skill of that name is no longer loaded there, so the Janus one was retired 2026-11-28); `.github/workflows/verify.yml` running `scripts/verify.sh full` is the remote closed loop |
 | CLAUDE.md as compounding memory — "any time Claude does something wrong, add a note" | The session loop: signals → `/reflect` → ledger → `/evolve` → CLAUDE.md, with evidence thresholds so notes compound instead of accumulating |
 | Closed feedback loops — "if Claude can close the loop on its own, it will iterate until the output is right" | PostToolUse hook (inner loop) + `/verify-loop` + the verifier agent |
 | Subagents for focused work | Custom: verifier (evidence-bound judge) and memory-curator (proposal-only librarian). Scouting and independent design use Claude Code's native exploration/planning subagents — the platform owns the mechanism; the template keeps only the disciplines it adds |
-| Parallel sessions in worktrees — 3–5 at once, one task per session | `/worktree-parallel`: native `claude --worktree`, `claude agents` as the fleet view; `.claude/` is in-tree so every worktree gets the full scaffold |
+| Parallel sessions in worktrees — one task per session | Native `claude --worktree` and `/batch`; `.claude/` is in-tree so every worktree gets the full scaffold (the `/worktree-parallel` skill was retired 2026-11-28) |
 | Team-shared configuration | `.claude/settings.json` is committed; `settings.local.json` is gitignored |
 | Encoded practices drift as tools evolve | `/recalibrate` re-verifies conventions against primary sources and files drift as candidate learnings; `/evolve` keeps promotion authority; `memory/sources-seen.md` separates living sources (always re-read) from dated ones (read once); the session-start staleness nudge and the heartbeat routine keep it running |
 | Loops trigger; skills encode quality | Skills auto-invoke from their trigger descriptions (the conductor directive routes goals to skills + modality); side-effect skills carry in-body gates that degrade to PR-delivery when headless; `/goal`-style loops and the weekly heartbeat only decide *when* |
@@ -270,3 +245,23 @@ evidence — every skill and subagent was running at whatever the session model
 happened to be, with `/model` typed by hand as the only control, which is the
 dogfooded need L-014 asks for. The mapping's owner is `/recalibrate`, the same
 answer this file already gives for the frontmatter field sets.
+
+## The 2026-11-28 prune (sources read 2026-11-28)
+
+The fleet layer — the Human Attention Protocol, the merge engine and its
+effect policy, the signed-approval channel, the fleet dashboard, the weekly
+child-ledger harvest and the work loop — left the template on 2026-11-28. It
+was the operator's own orchestration, hard-coded to one fleet, and a stamped
+child inherited all of it. Its specs are kept under `docs/archive/` for
+reference; the code is in git history up to commit `4e314e2`. Four skills the
+platform now covers (`ship`, `plan-feature`, `worktree-parallel`, `work-loop`)
+went with it. Grounding: "every component in a harness encodes an assumption
+about what the model can't do on its own, and those assumptions are worth
+stress testing" (anthropic.com/research/harness-design-long-running-apps), and
+this repo's own L-015.
+
+Not adopted: "dreaming". It is a research-preview Claude Managed Agents API
+that rewrites a server-side memory store from past session transcripts
+(platform.claude.com/docs/en/managed-agents/dreams). Claude Code has no
+equivalent, and auto memory is still "not shared across machines or cloud
+environments", so the git-tracked ledger remains the only tier that travels.

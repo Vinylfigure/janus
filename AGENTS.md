@@ -13,12 +13,12 @@ already shows earns nothing.
 
 ## Prime directives
 
-- Plan before code: for non-trivial work, use plan mode or `/plan-feature`.
+- Plan before code: for non-trivial work, use plan mode.
 - Never claim done without a closed loop: run `/verify-loop` or the `verifier` agent.
 - When corrected, or when verification fails, a lesson exists — run `/reflect` before the session ends.
-- Before any complex task, verbalize the invariants at stake and the most likely failure mode — a wrong prediction is `/reflect` material.
-- Delegate exploration and verification to subagents; keep this thread's workspace clean.
-- One task per session: parallel work goes to separate worktree sessions (`/worktree-parallel`), never the main checkout.
+- Before a complex task, name the most likely failure mode in one line — a wrong prediction is `/reflect` material.
+- Verify with a fresh context: the `verifier` agent judges a change better than the thread that wrote it. Delegate other work only when it is parallel.
+- One task per session: parallel work goes to separate worktree sessions (`claude --worktree`), never the main checkout.
 - Conduct, don't wait: act on the session-start status; when the user states a goal, propose the route — skills, order, and modality (inline / plan / worktrees / loop / heartbeat). Escalation is proposed, never silent; slash commands are shortcuts, never prerequisites.
 
 ## Project facts

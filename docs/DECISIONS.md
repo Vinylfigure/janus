@@ -48,3 +48,26 @@ new entry that cites the superseded ID — never by editing history.
 - Decided by: operator, actionable cards follow-up plan decisions.
 - Decision: keep the ordinary Janus work-loop paused. A distinct Monday 09:47 UTC child-ledger harvest validates evidence and delivers one bounded improvement through a PR under the shared effect policy, resuming an existing operation first. Generic recalibrate remains candidate-only. Product and authority decisions remain human-owned.
 - Supersedes: no standing work-loop pause; adds the implementation owner after DL-001 harvest discovery.
+
+## DL-2026-11-28-baseline-prune · The template carries no fleet layer
+
+- Context: the template had grown an orchestration layer (attention
+  protocol, merge engine and effect policy, signed approvals, fleet
+  dashboard, weekly child-ledger harvest, work loop) that was hard-coded to
+  one operator's fleet and copied into every stamped child. Its loops were
+  not running: the work loop was paused after about 20 firings consumed
+  nothing, the weekly harvest had failed or skipped since 2026-09-08, and
+  `/recalibrate` had never completed a run. About half the file changes in
+  this repo since August were to that machinery, each needing operator
+  approval.
+- Decided by: operator (Vinylfigure), in session, 2026-11-28.
+- Decision: Janus is a small baseline — verify loop, learnings ledger, and
+  the skills that serve them. The fleet layer is removed; its specs are kept
+  under `docs/archive/` and its code in git history up to commit `4e314e2`.
+  The `ship`, `plan-feature`, `worktree-parallel` and `work-loop` skills are
+  retired in favour of the platform's own. Cross-repo lessons travel as
+  changes to this baseline, not through a harvest pipeline; children inherit
+  promoted entries only.
+- Supersedes: DL-001 (child-ledger harvest pass), DL-002 as it applies to
+  this repo (the Human Attention Protocol's specification no longer lives
+  here), DL-2026-09-07-weekly-learning.
