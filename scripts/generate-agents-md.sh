@@ -31,6 +31,10 @@ fi
 
 render() {
   printf '<!-- GENERATED FILE — mirrors CLAUDE.md for the agents.md convention.\n     Do not hand-edit; regenerate with scripts/generate-agents-md.sh.\n     verify.sh full fails the build if this drifts from CLAUDE.md (#22). -->\n\n'
+  # Agents other than Claude Code (Codex and others reading AGENTS.md) get
+  # none of Claude Code's hooks or slash commands, so they get the manual
+  # equivalents in one line.
+  printf '> Not Claude Code? Its hooks and slash commands do not run for you: run `scripts/verify.sh quick <file>` after each edit and `scripts/verify.sh full` before claiming done, read procedures from `.claude/skills/<name>/SKILL.md`, and record lessons in `.claude/memory/LEARNINGS.md` yourself.\n\n'
   cat "$SRC"
 }
 

@@ -61,6 +61,13 @@ jobs:
             --json state,isDraft,isCrossRepository,baseRefName,labels,files,changedFiles,headRefOid > pr.json
           if decision=$(./scripts/merge-gate.sh "$HEAD_SHA" "$BASE" < pr.json); then
             gh pr merge "$pr" --repo "$REPO" --merge --match-head-commit "$HEAD_SHA"
+            # A merge command that returns 0 is not proof of a merge: a merge
+            # queue or a required review can queue it instead. Read it back.
+            state=$(gh pr view "$pr" --repo "$REPO" --json state --jq .state)
+            if [ "$state" != "MERGED" ]; then
+              echo "#$pr merge requested but its state is $state: not reporting a merge" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
             echo "merged #$pr at $HEAD_SHA" >> "$GITHUB_STEP_SUMMARY"
             gh workflow run verify.yml --repo "$REPO" --ref "$BASE"
           else

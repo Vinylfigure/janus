@@ -2,6 +2,8 @@
      Do not hand-edit; regenerate with scripts/generate-agents-md.sh.
      verify.sh full fails the build if this drifts from CLAUDE.md (#22). -->
 
+> Not Claude Code? Its hooks and slash commands do not run for you: run `scripts/verify.sh quick <file>` after each edit and `scripts/verify.sh full` before claiming done, read procedures from `.claude/skills/<name>/SKILL.md`, and record lessons in `.claude/memory/LEARNINGS.md` yourself.
+
 # Janus (template)
 
 Concept budget: 1 bullet = 1 concept, ≤20 concepts in this file — a workspace

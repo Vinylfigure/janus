@@ -445,3 +445,17 @@ Rules for curators (`/evolve`):
 - Scope: portable
 - Evidence: 1
 - Status: candidate
+
+## L-20261128-sync-regenerates · When a sync carries a generator, regenerate its output in the same sync
+- Trigger: subagent report, confirmed by reading the code 2026-11-28 — scripts/generate-agents-md.sh is a baseline file but AGENTS.md is not, so the first release that changed the generator would have failed every child's drift check and stranded every sync PR; found while salvaging #86, fixed before any release carried a generator change.
+- Rule: a sync that ships a generator must regenerate that generator's output in the child in the same change, or every child's own drift check rejects the sync.
+- Scope: portable
+- Evidence: 1
+- Status: candidate
+
+## L-20261128-payload-closure · Check that a synced file set still works without the files it leaves out
+- Trigger: subagent report on #86's payload-closure lesson, applied 2026-11-28 — baseline hooks depend on .claude/settings.json wiring and check-loops.sh depends on workflow files, and neither is in baseline.txt, so a release can be internally consistent in Janus yet incoherent in a child.
+- Rule: before calling a baseline release usable, check that every synced file's dependencies are either synced too or guaranteed present in each child.
+- Scope: portable
+- Evidence: 1
+- Status: candidate

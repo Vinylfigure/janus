@@ -151,6 +151,17 @@ tmp="$LOCK.tmp"
 } > "$tmp" || { rm -f "$tmp"; die "cannot write the lock"; }
 mv "$tmp" "$LOCK" || { rm -f "$tmp"; die "cannot replace the lock"; }
 
+# AGENTS.md is generated from CLAUDE.md and is not itself a baseline file.
+# When the generator changes, regenerate it here, or the child's own drift
+# check fails the sync PR and it can never merge.
+if [ -f "$ROOT/scripts/generate-agents-md.sh" ] && [ -f "$ROOT/CLAUDE.md" ] && [ -f "$ROOT/AGENTS.md" ]; then
+  if ! bash "$ROOT/scripts/generate-agents-md.sh" --check "$ROOT/CLAUDE.md" "$ROOT/AGENTS.md" >/dev/null 2>&1; then
+    bash "$ROOT/scripts/generate-agents-md.sh" "$ROOT/CLAUDE.md" "$ROOT/AGENTS.md" >/dev/null 2>&1 \
+      || die "cannot regenerate AGENTS.md"
+    echo "update AGENTS.md (regenerated)"
+  fi
+fi
+
 [ "$adopt" -eq 1 ] && exit 4
 [ "$kept" -eq 1 ] && exit 1
 exit 0
