@@ -1,0 +1,51 @@
+name: merge-when-green
+
+# A pull request merges itself once `verify` passes on its current head,
+# unless scripts/merge-gate.sh holds it (draft, hold label, a fork, or a
+# change to .github/ or .claude/settings.json — those wait for the operator).
+#
+# workflow_run always executes the default branch's copy of this file and of
+# the gate script, so a pull request cannot loosen the check that judges it.
+
+on:
+  workflow_run:
+    workflows: [verify]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: merge-when-green-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Merge the PR if the gate allows it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          pr=$(gh pr list --repo "$REPO" --head "$HEAD_BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$pr" ]; then
+            echo "no open PR for $HEAD_BRANCH"
+            exit 0
+          fi
+          gh pr view "$pr" --repo "$REPO" \
+            --json number,state,isDraft,isCrossRepository,labels,files,changedFiles,headRefOid > pr.json
+          if decision=$(./scripts/merge-gate.sh "$HEAD_SHA" < pr.json); then
+            gh pr merge "$pr" --repo "$REPO" --merge --match-head-commit "$HEAD_SHA"
+            echo "merged #$pr at $HEAD_SHA" >> "$GITHUB_STEP_SUMMARY"
+          else
+            rc=$?
+            echo "#$pr $decision" | tee -a "$GITHUB_STEP_SUMMARY"
+            [ "$rc" -eq 1 ] || exit "$rc"
+          fi

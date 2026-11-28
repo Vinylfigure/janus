@@ -71,3 +71,17 @@ new entry that cites the superseded ID — never by editing history.
 - Supersedes: DL-001 (child-ledger harvest pass), DL-002 as it applies to
   this repo (the Human Attention Protocol's specification no longer lives
   here), DL-2026-09-07-weekly-learning.
+
+## DL-2026-11-28-merge-when-green · PRs merge themselves once verify passes
+
+- Context: with the fleet merge engine removed, nothing merged PRs, and the
+  operator asked for work to merge without approving each PR.
+- Decided by: operator (Vinylfigure), in session, 2026-11-28 ("so work can
+  auto merge").
+- Decision: a PR from this repository merges when `verify` passes on its
+  current head. It waits for the operator when it is a draft, carries a
+  hold label, or changes `.github/` or `.claude/settings.json` — the files
+  that decide what merges and what agents may do. Accepted risk: a PR can
+  change `scripts/test-hooks.sh` and its own tests in the same diff, so the
+  suite is not tamper-proof against the PR it judges.
+- Supersedes: the merge boundary in docs/archive/MERGE-POLICY.md.
